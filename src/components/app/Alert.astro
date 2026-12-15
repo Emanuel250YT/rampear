@@ -1,0 +1,8 @@
+---
+interface Props {
+  tone?: 'error' | 'ok' | 'info' | 'warn';
+}
+const { tone = 'info' } = Astro.props;
+---
+
+<div class:list={['ap-alert', `ap-alert--${tone}`]} role={tone === 'error' ? 'alert' : 'status'}><slot /></div>

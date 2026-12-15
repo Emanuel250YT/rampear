@@ -1,0 +1,23 @@
+---
+/*
+ * A section's header: the eyebrow and heading on the left, the lead on the right (stacked on
+ * phones). The heading's middle part is the highlighted one.
+ */
+interface Props {
+  eyebrow: string;
+  heading: readonly [string, string, string];
+  lead?: string;
+  /** Heading level: h2 for sections. */
+  as?: 'h2' | 'h1';
+}
+const { eyebrow, heading, lead, as: Tag = 'h2' } = Astro.props;
+---
+
+<div class="head">
+  <div class="head__title">
+    <span class="eyebrow">{eyebrow}</span>
+    <Tag class="h2">{heading[0]}<em>{heading[1]}</em>{heading[2]}</Tag>
+  </div>
+  {lead && <p class="head__lead">{lead}</p>}
+  <slot />
+</div>

@@ -1,0 +1,85 @@
+---
+import StatusBadge from '@/components/app/StatusBadge.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { formatCrypto, formatFiat } from '@/server/domain/money';
+import { listOrders, type OrderStatus } from '@/server/repos/orders';
+import { getUser } from '@/server/repos/users';
+
+export const prerender = false;
+
+const FILTERS: Record<string, { label: string; status?: OrderStatus[] }> = {
+  review: { label: 'En revisión', status: ['review'] },
+  moving: { label: 'En curso', status: ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pending'] },
+  open: { label: 'Esperando dinero', status: ['awaiting_payment', 'awaiting_deposit'] },
+  done: { label: 'Completadas', status: ['completed'] },
+  all: { label: 'Todas' },
+};
+const f = Astro.url.searchParams.get('f') ?? 'all';
+const q = Astro.url.searchParams.get('q')?.trim() ?? '';
+const filter = FILTERS[f] ?? FILTERS.all!;
+const orders = listOrders({ status: filter.status, query: q || undefined, limit: 200 });
+const users = new Map(orders.map((o) => [o.userId, getUser(o.userId)]));
+---
+
+<AppLayout title="Operaciones" area="admin" current="/admin/operaciones" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Operaciones</h1>
+      </div>
+      <form class="ap-search" method="get">
+        <input type="hidden" name="f" value={f} />
+        <input name="q" value={q} placeholder="Código, hash, alias o billetera" />
+        <button class="btn btn--secondary btn--sm" type="submit">Buscar</button>
+      </form>
+    </div>
+    <nav class="ap-filters">
+      {Object.entries(FILTERS).map(([key, v]) => <a href={`?f=${key}`} aria-current={key === f ? 'true' : undefined}>{v.label}</a>)}
+    </nav>
+    <section class="ap-card ap-card--flush ap-scroll">
+      {
+        orders.length === 0 ? (
+          <p class="ap-empty">Sin operaciones.</p>
+        ) : (
+          <table class="ap-table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Tipo</th>
+                <th>Usuario</th>
+                <th class="r">Pesos</th>
+                <th class="r">Cripto</th>
+                <th>Estado</th>
+                <th>Creada</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/operaciones/${o.id}`}>{o.id}</a>
+                  </td>
+                  <td>
+                    {o.side === 'buy' ? 'Compra' : 'Venta'}
+                    {o.channel === 'api' && <span class="ap-tag">API</span>}
+                    {o.demo && <span class="ap-tag ap-tag--demo">demo</span>}
+                  </td>
+                  <td>{users.get(o.userId)?.email ?? o.userId}</td>
+                  <td class="r">{formatFiat(o.fiatAmount, o.fiatCurrency)}</td>
+                  <td class="r">
+                    {formatCrypto(o.assetAmount, o.assetSymbol, 8)} <span class="muted">· {o.assetChain}</span>
+                  </td>
+                  <td>
+                    <StatusBadge order={o} audience="operator" />
+                  </td>
+                  <td>{formatDate(o.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+  </div>
+</AppLayout>

@@ -1,0 +1,31 @@
+---
+import SectionHead from '@/components/landing/SectionHead.astro';
+import { icons } from '@/components/landing/icons';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/* Why Rampear, on the night ground: six facts about how the ramp handles money, each with its icon. */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].why;
+// One icon per item, in the order of the copy.
+const glyphs = [icons.noBalance, icons.price, icons.ownAccount, icons.verify, icons.networks, icons.code];
+---
+
+<section class="section band--night" id="por-que">
+  <div class="wrap">
+    <SectionHead eyebrow={t.eyebrow} heading={t.heading} lead={t.lead} />
+    <ul class="cards cards--3 why">
+      {
+        t.items.map((item, i) => (
+          <li class="card card--night why__item">
+            <span class="why__icon"><Fragment set:html={glyphs[i]} /></span>
+            <h3>{item.title}</h3>
+            <p>{item.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

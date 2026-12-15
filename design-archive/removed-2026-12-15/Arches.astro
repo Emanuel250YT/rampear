@@ -1,0 +1,39 @@
+---
+/*
+ * Rampear's own motif: the logo's arch, repeated as concentric outlines, with points of light that
+ * run along some of them from the left foot to the right one (money going in one side of the ramp
+ * and out the other). Decorative: aria-hidden, and the runs are slow enough to stay on under
+ * reduced motion.
+ */
+interface Props {
+  /** Unique per page: the glow filter's id. */
+  id: string;
+  class?: string;
+  /** How many arches, from the innermost out. */
+  count?: number;
+}
+const { id, class: className, count = 9 } = Astro.props;
+const W = 1440;
+const H = 760;
+const cx = W / 2;
+const legs = 90;
+const arch = (r: number) => `M${cx - r} ${H}V${H - legs}A${r} ${r} 0 0 1 ${cx + r} ${H - legs}V${H}`;
+const radii = Array.from({ length: count }, (_, i) => 150 + i * 80);
+// Every other arch carries a run, each at its own pace, started at different points.
+const runs = radii.filter((_, i) => i % 2 === 0 || i === 1).map((r, i) => ({ d: arch(r), dur: 7 + ((i * 2.6) % 6), delay: -((i * 3.1) % 7) }));
+---
+
+<svg class={className} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <filter id={`${id}-glow`} x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+  <g class="arches__lines">
+    {radii.map((r, i) => <path d={arch(r)} style={`--i: ${i}`} />)}
+  </g>
+  <g class="arches__runs" filter={`url(#${id}-glow)`}>
+    {runs.map((run) => <path d={run.d} pathLength="1000" style={`animation-duration: ${run.dur}s; animation-delay: ${run.delay}s`} />)}
+  </g>
+</svg>

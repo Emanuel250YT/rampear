@@ -1,0 +1,51 @@
+---
+import { assetKey, type AssetChoice } from '@/server/domain/assets';
+
+interface Props {
+  choices: AssetChoice[];
+  selected?: string;
+  name?: string;
+  label: string;
+}
+const { choices, selected, name = 'asset', label } = Astro.props;
+const [direct, ...routed] = choices;
+const groups = new Map<string, AssetChoice[]>();
+for (const c of routed) groups.set(c.chainName, [...(groups.get(c.chainName) ?? []), c]);
+const popular = routed.slice(0, 12);
+---
+
+<label class="field">
+  {label}
+  <select name={name} data-asset-select>
+    {
+      direct && (
+        <option value={assetKey(direct)} data-direct="true" data-chain={direct.chainName} data-chain-key={direct.chain} selected={!selected || selected === assetKey(direct)}>
+          USDT · Tron (recomendado)
+        </option>
+      )
+    }
+    {
+      popular.length > 0 && (
+        <optgroup label="Más usadas">
+          {popular.map((c) => (
+            <option value={assetKey(c)} data-chain={c.chainName} data-chain-key={c.chain} selected={selected === assetKey(c)}>
+              {c.symbol} · {c.chainName}
+            </option>
+          ))}
+        </optgroup>
+      )
+    }
+    {
+      [...groups.entries()].map(([chain, list]) => (
+        <optgroup label={chain}>
+          {list.map((c) => (
+            <option value={assetKey(c)} data-chain={c.chainName} data-chain-key={c.chain}>
+              {c.symbol} · {c.chainName}
+            </option>
+          ))}
+        </optgroup>
+      ))
+    }
+  </select>
+  {routed.length > 0 && <small>USDT en Tron llega directo. Otras monedas y redes pasan por una conversión automática.</small>}
+</label>

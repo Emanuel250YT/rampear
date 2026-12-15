@@ -1,0 +1,40 @@
+---
+import StatusBadge from '@/components/app/StatusBadge.astro';
+import { formatDate } from '@/lib/order-view';
+import { formatCrypto, formatFiat } from '@/server/domain/money';
+import type { Order } from '@/server/repos/orders';
+
+interface Props {
+  orders: Order[];
+  base?: string;
+  empty?: string;
+}
+const { orders, base = '/app/operaciones', empty = 'Todavía no hiciste operaciones.' } = Astro.props;
+---
+
+{
+  orders.length === 0 ? (
+    <p class="ap-empty">{empty}</p>
+  ) : (
+    <ul class="ap-list">
+      {orders.map((o) => (
+        <li>
+          <a href={`${base}/${o.id}`}>
+            <span class="ap-list__title">
+              {o.side === 'buy' ? 'Compra' : 'Venta'} de {formatCrypto(o.assetAmount, o.assetSymbol)}
+            </span>
+            <span class="ap-list__amount">{formatFiat(o.fiatAmount, o.fiatCurrency)}</span>
+            <span class="ap-list__meta">
+              {o.id} · {formatDate(o.createdAt)}
+              {o.channel === 'api' && ' · API'}
+              {o.demo && <span class="ap-tag ap-tag--demo">demo</span>}
+            </span>
+            <span>
+              <StatusBadge order={o} />
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}

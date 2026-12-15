@@ -1,0 +1,44 @@
+---
+import Doodle from '@/components/landing/Doodle.astro';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+
+// Rampear is a ramp: money goes in one way and out the other, never resting in a balance.
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].steps;
+const ids = ['in', 'out'] as const;
+---
+
+<section class="section section--dark" id="pasos">
+  <div class="wrap">
+    <div class="steps__head">
+      <span class="eyebrow">{t.eyebrow}</span>
+      <h2 class="h2">{t.heading[0]}<em>{t.heading[1]}</em>{t.heading[2]}</h2>
+    </div>
+    <div class="lanes">
+      {
+        t.lanes.map((lane, l) => (
+          <div class:list={['lane-row', `lane-row--${ids[l]}`]}>
+            <div class="lane-head">
+              <h3>{lane.name}</h3>
+              <p>{lane.flow}</p>
+              <Doodle name="ramp" class="lane-head__art" flip={ids[l] === 'out'} />
+            </div>
+            <ol class="steps">
+              {lane.steps.map((s, i) => (
+                <li class="step">
+                  <span class="step__num">0{i + 1}</span>
+                  <h4>{s.title}</h4>
+                  <p>{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,166 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AssetSelect from '@/components/app/AssetSelect.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { ownerPhrase, verifyLinkText } from '@/lib/account';
+import { allow } from '@/server/auth';
+import { maskCuit } from '@/server/domain/argentina';
+import { assetChoices } from '@/server/domain/assets';
+import { UserError, userMessage } from '@/server/domain/errors';
+import { formatFiat, toDecimal, USDT_DECIMALS } from '@/server/domain/money';
+import { createSellOrder } from '@/server/domain/orders';
+import { env } from '@/server/env';
+import { field } from '@/server/http';
+import { fiatRail } from '@/server/integrations/fiat-rail';
+import { arsPrices } from '@/server/domain/pricing';
+import { getSettings, limitsFor } from '@/server/repos/settings';
+import { canOperate } from '@/server/repos/users';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const currency = user.country === 'BO' ? 'BOB' : 'ARS';
+const settings = getSettings();
+const limits = limitsFor(settings, user.accountType);
+const ready = canOperate(user);
+let error: string | null = null;
+const values = { amount: '', amountIn: 'usdt', asset: '', refund: '', payout: '', bankCode: '', bankAccount: '' };
+
+if (ready && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  for (const key of Object.keys(values) as (keyof typeof values)[]) values[key] = field(form, key);
+  if (!allow(`order:${user.id}`, 12, 60 * 60_000)) error = 'Creaste muchas operaciones seguidas. Esperá un rato.';
+  else {
+    try {
+      const order = await createSellOrder(user, {
+        fiatCurrency: currency,
+        amountText: values.amount,
+        amountIn: values.amountIn === 'fiat' ? 'fiat' : 'usdt',
+        assetKey: values.asset,
+        refundAddress: values.refund,
+        payout: values.payout,
+        bankCode: values.bankCode,
+        bankAccount: values.bankAccount,
+      });
+      return Astro.redirect(`/app/operaciones/${order.id}`);
+    } catch (e) {
+      if (!(e instanceof UserError)) console.error('[sell] create failed', e);
+      error = userMessage(e);
+    }
+  }
+}
+
+const choices = ready ? await assetChoices() : [];
+const banks = ready && currency === 'BOB' && env.boliviaEnabled ? await fiatRail.boBanks(env.FIAT_RAIL_BOB_ACCOUNT_ID!).catch(() => []) : [];
+const price = currency === 'ARS' ? ((await arsPrices(settings).catch(() => null))?.sell ?? 0) : settings.sellPriceBob;
+---
+
+<AppLayout title="Vender" current="/app/vender">
+  <div class="ap-split">
+    <div class="ap-stack">
+      <div class="ap-head">
+        <div>
+          <h1>Vender USDT</h1>
+          <p>Elegí cuánto vender o cuánto recibir, y a qué cuenta te pagamos. Después te mostramos a qué dirección enviar.</p>
+        </div>
+      </div>
+      {
+        !ready ? (
+          <Alert tone="warn">
+            Para vender, primero <a href="/app/identidad">{verifyLinkText(user)}</a>.
+          </Alert>
+        ) : (
+          <>
+            {error && <Alert tone="error">{error}</Alert>}
+            <form method="post" class="ap-form ap-card" data-quote-form data-side="sell">
+              <AssetSelect choices={choices} selected={values.asset} label="Vendés" />
+              <div class="field ap-amount">
+                <div class="ap-amount__head">
+                  <label for="amount" data-amount-label data-usdt="Vendés (USDT)" data-fiat={`Querés recibir (${currency === 'ARS' ? 'pesos' : 'bolivianos'})`} data-other="Cantidad">
+                    {values.amountIn === 'fiat' ? `Querés recibir (${currency === 'ARS' ? 'pesos' : 'bolivianos'})` : 'Vendés (USDT)'}
+                  </label>
+                  <div class="ap-seg" role="radiogroup" aria-label="Escribir el monto en" data-direct-only>
+                    <label><input type="radio" name="amountIn" value="usdt" checked={values.amountIn !== 'fiat'} /> <span>USDT</span></label>
+                    <label><input type="radio" name="amountIn" value="fiat" checked={values.amountIn === 'fiat'} /> <span>{currency === 'ARS' ? 'Pesos' : 'Bolivianos'}</span></label>
+                  </div>
+                </div>
+                <input
+                  id="amount"
+                  name="amount"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  required
+                  value={values.amount}
+                  placeholder={values.amountIn === 'fiat' ? '100.000' : '100'}
+                  data-placeholder-usdt="100"
+                  data-placeholder-fiat={currency === 'ARS' ? '100.000' : '700'}
+                />
+                <small data-direct-only>
+                  Mínimo {toDecimal(limits.minOrderUsdt, USDT_DECIMALS)} USDT · máximo {toDecimal(limits.maxOrderUsdt, USDT_DECIMALS)} USDT
+                </small>
+              </div>
+              <label class="field" data-routed-only hidden>
+                Dirección para devoluciones
+                <input name="refund" autocomplete="off" spellcheck="false" value={values.refund} />
+                <small data-refund-hint>Una dirección tuya en esa red: si la conversión falla, la cripto vuelve ahí.</small>
+              </label>
+              {currency === 'ARS' ? (
+                <div class="field">
+                  <label for="payout">Cuenta de destino (alias, CBU o CVU)</label>
+                  <div class="ap-actions" style="flex-wrap: nowrap">
+                    <input id="payout" name="payout" autocomplete="off" spellcheck="false" required value={values.payout} placeholder="tu.alias.banco" style="flex:1" />
+                    <button type="button" class="btn btn--secondary" data-alias-check>
+                      Verificar
+                    </button>
+                  </div>
+                  <small>
+                    Tiene que estar {ownerPhrase(user)} (CUIT {maskCuit(user.kycTaxId ?? '')}).
+                  </small>
+                  <div data-alias-result hidden />
+                </div>
+              ) : (
+                <div class="ap-row">
+                  <label class="field">
+                    Banco
+                    <select name="bankCode" required>
+                      <option value="">Elegí tu banco</option>
+                      {banks.map((b) => (
+                        <option value={b.code} selected={values.bankCode === b.code}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label class="field">
+                    Número de cuenta
+                    <input name="bankAccount" inputmode="numeric" required value={values.bankAccount} />
+                  </label>
+                </div>
+              )}
+              <div class="ap-quote" data-quote hidden>
+                <span class="muted" data-quote-label data-usdt="Te transferimos aproximadamente" data-fiat="Enviás">Te transferimos aproximadamente</span>
+                <span class="ap-quote__main" data-quote-main />
+                <span class="muted" data-quote-meta />
+              </div>
+              <button class="btn btn--primary btn--block" type="submit">
+                Continuar
+              </button>
+            </form>
+          </>
+        )
+      }
+    </div>
+    <aside class="ap-card">
+      <h3>Cómo funciona</h3>
+      <ol class="ap-steps">
+        <li class="is-now"><strong>Creás la orden</strong><span>El precio queda fijo por {settings.sellExpiryMinutes} minutos.</span></li>
+        <li><strong>Enviás la cripto</strong><span>El monto exacto a la dirección que te damos, desde tu billetera.</span></li>
+        <li><strong>Te transferimos</strong><span>Apenas se confirma en la red, a {user.accountType === 'business' ? 'la cuenta de la empresa' : 'tu cuenta'}.</span></li>
+      </ol>
+      {price > 0 && <p class="muted">Precio de venta ahora: {formatFiat(price, currency)} por USDT.</p>}
+    </aside>
+  </div>
+  <script>
+    import '@/scripts/order-form';
+  </script>
+</AppLayout>

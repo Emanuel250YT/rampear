@@ -1,0 +1,18 @@
+---
+import type { User } from '@/server/repos/users';
+
+/* Shown on the sign-in and sign-up pages to someone already signed in: continue or switch account. */
+interface Props {
+  user: User;
+}
+const { user } = Astro.props;
+const next = user.emailVerifiedAt ? (user.role === 'admin' ? '/admin' : '/app') : '/app/verificar-email';
+---
+
+<div class="ap-card ap-form">
+  <p>Ya entraste como <strong>{user.email}</strong>.</p>
+  <a class="btn btn--primary btn--block" href={next}>{user.emailVerifiedAt ? 'Ir a mi cuenta' : 'Confirmar mi email'}</a>
+  <form method="post" action="/salir">
+    <button class="btn btn--secondary btn--block" type="submit">Salir y usar otra cuenta</button>
+  </form>
+</div>

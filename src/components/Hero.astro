@@ -1,0 +1,87 @@
+---
+import { site } from '@/config/site';
+import ArrowIcon from '@/components/ArrowIcon.astro';
+
+type Row = { network: string; title: string; detail: string; status: string; tone: 'done' | 'work' | 'wait' };
+
+const rows: Row[] = [
+  { network: 'TRX', title: 'Venta de 250 USDT', detail: 'A juan.perez.ahorro · $ 287.500', status: 'Acreditada', tone: 'done' },
+  { network: 'TRX', title: 'Venta de 80 USDT', detail: 'A CVU ···· 7781 · $ 92.000', status: 'Transfiriendo', tone: 'work' },
+  { network: 'SOL', title: 'Compra de 50 USDC', detail: 'Transferencia · $ 57.500', status: 'Esperando pago', tone: 'wait' },
+  { network: 'TRX', title: 'Compra de 120 USDT', detail: 'Transferencia · $ 138.000', status: 'Acreditada', tone: 'done' },
+  { network: 'ETH', title: 'Venta de 40 USDC', detail: 'A CBU ···· 8901 · $ 46.000', status: 'Acreditada', tone: 'done' },
+  { network: 'TRX', title: 'Compra de 300 USDT', detail: 'Transferencia · $ 345.000', status: 'Acreditada', tone: 'done' },
+];
+---
+
+<section class="hero hero--collage" aria-labelledby="hero-h">
+  <div class="wrap">
+    <div class="hero-text grid hero__grid">
+      <div class="hero__text span-6">
+        <h1 id="hero-h">Comprá y vendé USDT con pesos argentinos</h1>
+        <p class="hero__lead">
+          Para personas y empresas. Pagás con una transferencia bancaria y recibís USDT en Tron, o en otra red con
+          conversión automática. Para vender, cobrás en un CBU, CVU o alias a tu nombre.
+        </p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href={site.signupUrl}>{site.signupLabel}<ArrowIcon /></a>
+          <a class="btn btn--secondary" href="#pasos">Ver los pasos</a>
+        </div>
+        <p class="hero__proof">El precio queda fijo por 30 minutos desde que creás la orden.</p>
+      </div>
+      <div
+        class="hero__art span-6 start-7"
+        data-fx="gradient-mesh"
+        data-fx-seed="7"
+        role="img"
+        aria-label="La lista de operaciones de Rampear y un retiro en pesos acreditado a la cuenta de Juan Pérez"
+      >
+        <div class="ly-piece ly-piece--main ui rp-win" aria-hidden="true">
+          <div class="rp-win__bar">
+            <span class="rp-win__dots"><i></i><i></i><i></i></span><span>Rampear · Operaciones</span>
+          </div>
+          <div class="rp-win__body">
+            <div class="rp-side">
+              <span><i></i>Inicio</span>
+              <span><i></i>Comprar</span>
+              <span><i></i>Vender</span>
+              <span class="is-on"><i></i>Operaciones</span>
+              <span><i></i>Identidad</span>
+              <span class="rp-side__label">Redes</span>
+              <span><i></i>Tron</span>
+              <span><i></i>Otras redes</span>
+            </div>
+            <div class="rp-main">
+              <div class="rp-main__head">
+                <h4>Operaciones</h4><span class="rp-btn">Nueva operación</span>
+              </div>
+              <div class="rp-tabs"><span class="is-on">Todas 128</span><span>En curso 2</span><span>Acreditadas 126</span></div>
+              <div class="rp-rows">
+                {
+                  rows.map((row) => (
+                    <div class="rp-row">
+                      <span class="rp-cur">{row.network}</span>
+                      <div>
+                        <b>{row.title}</b>
+                        <small>{row.detail}</small>
+                      </div>
+                      <span class={`rp-chip rp-chip--${row.tone}`}>{row.status}</span>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note ui rp-note" aria-hidden="true" data-ly-steps="700">
+          <div class="rp-note__row">
+            <b>Retiro a Juan Pérez</b><span class="rp-chip rp-chip--ok" data-step data-step-at="4">Acreditado</span>
+          </div>
+          <div class="rp-note__line" data-step><i>✓</i><span>Titular verificado: <b>Juan Pérez</b></span></div>
+          <div class="rp-note__line" data-step><i>✓</i><span><b>250 USDT</b> recibidos</span></div>
+          <div class="rp-note__line" data-step><i>✓</i><span>Acreditado a las 14:32, <b>$ 287.500</b></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

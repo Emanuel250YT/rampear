@@ -1,0 +1,13 @@
+---
+interface Props {
+  toDark: string;
+  toLight: string;
+}
+const { toDark, toLight } = Astro.props;
+---
+
+<!-- chrome.ts flips <html data-theme> and the label; the icons swap by CSS, so the first paint is right. -->
+<button class="theme" type="button" data-theme-toggle data-label-dark={toDark} data-label-light={toLight} aria-label={toDark}>
+  <svg class="theme__moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+  <svg class="theme__sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></svg>
+</button>

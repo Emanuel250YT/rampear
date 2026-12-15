@@ -1,0 +1,125 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { formatCuit } from '@/server/domain/argentina';
+import { assignInbound, ignoreInbound } from '@/server/domain/admin';
+import { UserError, userMessage } from '@/server/domain/errors';
+import { formatFiat, toDecimal, USDT_DECIMALS } from '@/server/domain/money';
+import { field } from '@/server/http';
+import { listInbound } from '@/server/repos/payments';
+
+export const prerender = false;
+
+const actor = Astro.locals.user!;
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  try {
+    if (field(form, 'action') === 'assign') {
+      assignInbound(actor.id, field(form, 'inboundId'), field(form, 'orderId'));
+      notice = 'Pago asignado: la compra pasa a pagada.';
+    } else if (field(form, 'action') === 'ignore') {
+      ignoreInbound(actor.id, field(form, 'inboundId'));
+      notice = 'Pago marcado como ignorado (devolvelo desde el banco si corresponde).';
+    }
+  } catch (e) {
+    if (!(e instanceof UserError)) console.error('[admin] payment action failed', e);
+    error = userMessage(e);
+  }
+}
+
+const pending = listInbound({ status: ['unmatched', 'review'], limit: 200 });
+const recent = listInbound({ status: ['matched', 'ignored'], limit: 50 });
+const amount = (p: { currency: string; amount: number }) => (p.currency === 'USDT' ? `${toDecimal(p.amount, USDT_DECIMALS)} USDT` : formatFiat(p.amount, p.currency === 'BOB' ? 'BOB' : 'ARS'));
+---
+
+<AppLayout title="Pagos" area="admin" current="/admin/pagos" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Pagos recibidos</h1>
+        <p>Transferencias en pesos y depósitos de USDT que no coincidieron solos con una operación: montos distintos, terceros o llegadas tarde.</p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+
+    <section class="ap-card ap-card--flush ap-scroll">
+      {
+        pending.length === 0 ? (
+          <p class="ap-empty">Nada sin asignar.</p>
+        ) : (
+          <table class="ap-table">
+            <thead>
+              <tr>
+                <th>Recibido</th>
+                <th class="r">Monto</th>
+                <th>Origen</th>
+                <th>Estado</th>
+                <th>Asignar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pending.map((p) => (
+                <tr>
+                  <td>{formatDate(p.createdAt)}<br /><span class="muted">{p.source}</span>{p.demo && <span class="ap-tag ap-tag--demo">demo</span>}</td>
+                  <td class="r">{amount(p)}</td>
+                  <td>
+                    {p.payerName ?? '—'}
+                    <br />
+                    <span class="muted mono">{p.payerRef ? (p.currency === 'USDT' ? p.payerRef : `CUIT ${formatCuit(p.payerRef)}`) : ''}</span>
+                  </td>
+                  <td>
+                    <span class:list={['ap-badge', p.status === 'review' ? 'ap-badge--bad' : 'ap-badge--wait']}>{p.status === 'review' ? 'Revisar' : 'Sin operación'}</span>
+                    {p.orderId && <div><a href={`/admin/operaciones/${p.orderId}`}>{p.orderId}</a></div>}
+                  </td>
+                  <td>
+                    {p.currency !== 'USDT' && (
+                      <form method="post" class="ap-actions">
+                        <input type="hidden" name="action" value="assign" />
+                        <input type="hidden" name="inboundId" value={p.id} />
+                        <input name="orderId" value={p.orderId ?? ''} placeholder="RP-…" required style="height:36px;width:130px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--card);font:inherit" />
+                        <button class="btn btn--secondary btn--sm" type="submit">Asignar</button>
+                      </form>
+                    )}
+                    <form method="post">
+                      <input type="hidden" name="action" value="ignore" />
+                      <input type="hidden" name="inboundId" value={p.id} />
+                      <button class="ap-linkbtn" type="submit">Ignorar</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+
+    <section class="ap-card ap-card--flush ap-scroll">
+      <div class="ap-card__head" style="padding: var(--s-5) var(--s-5) 0"><h2>Últimos asignados</h2></div>
+      {
+        recent.length === 0 ? (
+          <p class="ap-empty">Todavía no hay pagos.</p>
+        ) : (
+          <table class="ap-table">
+            <tbody>
+              {recent.map((p) => (
+                <tr>
+                  <td>{formatDate(p.createdAt)}</td>
+                  <td>{p.source}</td>
+                  <td class="r">{amount(p)}</td>
+                  <td>{p.payerName ?? ''}</td>
+                  <td>{p.orderId ? <a href={`/admin/operaciones/${p.orderId}`}>{p.orderId}</a> : p.status === 'ignored' ? 'Ignorado' : p.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+  </div>
+</AppLayout>

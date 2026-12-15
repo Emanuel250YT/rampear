@@ -1,0 +1,46 @@
+---
+const questions = [
+  {
+    q: '¿Qué necesito para abrir una cuenta?',
+    a: 'Como persona, tu DNI y tu CUIT o CUIL. Como empresa, la razón social, el CUIT de la empresa y los datos de quien la representa. Revisamos todo antes de la primera operación.',
+  },
+  {
+    q: '¿En qué red recibo los USDT?',
+    a: 'Por defecto en Tron, directo y más barato. También podés recibir USDC u otras monedas en otras redes, con conversión.',
+  },
+  {
+    q: '¿Qué datos de mi billetera necesitan?',
+    a: 'Solo la dirección de tu cuenta de destino. No te creamos ni te asignamos ninguna billetera: los USDT salen directo a la tuya.',
+  },
+  {
+    q: '¿Desde qué cuentas puedo transferir?',
+    a: 'Desde cualquier banco o billetera virtual de Argentina, con una cuenta a tu nombre o, si operás como empresa, de la empresa. Un pago con otro CUIT queda en revisión.',
+  },
+  {
+    q: '¿A qué cuentas puedo retirar?',
+    a: 'A un CBU, CVU o alias con tu CUIT, o con el de la empresa. Antes de vender te mostramos el titular.',
+  },
+];
+---
+
+<section class="section" id="preguntas" style="--hm: 2" aria-labelledby="preguntas-h">
+  <div class="wrap">
+    <div class="grid grid--top">
+      <div class="span-6 stack-4">
+        <h2 id="preguntas-h">Preguntas frecuentes</h2>
+        <p>Lo que más nos preguntan antes de la primera compra.</p>
+        <a class="link" href="#contact">Escribinos</a>
+      </div>
+      <div class="faq span-6 start-7">
+        {
+          questions.map((item) => (
+            <div class="faq__item">
+              <h3>{item.q}</h3>
+              <p>{item.a}</p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>

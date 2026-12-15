@@ -1,0 +1,31 @@
+---
+import Puff from '@/components/landing/Puff.astro';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang];
+---
+
+<section class="close">
+  <div class="sky" aria-hidden="true">
+    <div class="sky__stars"></div>
+    <div class="sky__lane sky__lane--4"><Puff id="cf1" class="puff--far" /></div>
+    <Puff id="cp1" class="puff--a" />
+    <Puff id="cp2" class="puff--b" variant="tall" />
+  </div>
+  <div class="wrap close__inner">
+    <h2 class="close__title">{t.close.title}</h2>
+    <p>{t.close.text}</p>
+    <a class="pill" href={site.signupUrl}>
+      {t.nav.signup}
+      <span class="pill__arrow" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 14L14 6M7 6h7v7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </span>
+    </a>
+  </div>
+</section>

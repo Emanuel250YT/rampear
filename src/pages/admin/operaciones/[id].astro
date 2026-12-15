@@ -1,0 +1,192 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import StatusBadge from '@/components/app/StatusBadge.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { eventLabel, explorerLink, formatDate } from '@/lib/order-view';
+import { formatCuit } from '@/server/domain/argentina';
+import { cancelByAdmin, completeManually, markPaid, retryOrder, simulateMoneyIn } from '@/server/domain/admin';
+import { UserError, userMessage } from '@/server/domain/errors';
+import { formatCrypto, formatFiat, toDecimal, USDT_DECIMALS } from '@/server/domain/money';
+import { env } from '@/server/env';
+import { field } from '@/server/http';
+import { getOrder, listEvents } from '@/server/repos/orders';
+import { listInbound } from '@/server/repos/payments';
+import { getUser } from '@/server/repos/users';
+
+export const prerender = false;
+
+const actor = Astro.locals.user!;
+let order = getOrder(Astro.params.id ?? '');
+if (!order) return new Response('Not found', { status: 404 });
+
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = field(form, 'action');
+  try {
+    if (action === 'mark-paid') {
+      markPaid(actor.id, order, field(form, 'reference'));
+      notice = 'Marcada como pagada. El worker envía la cripto en el próximo ciclo.';
+    } else if (action === 'retry') {
+      if (form.get('confirm') !== 'on') throw new UserError('Confirmá que el envío o la transferencia anterior no salió.');
+      retryOrder(actor.id, order);
+      notice = 'Vuelve a la cola del worker.';
+    } else if (action === 'complete') {
+      completeManually(actor.id, order, field(form, 'reference'));
+      notice = 'Marcada como completada.';
+    } else if (action === 'cancel') {
+      cancelByAdmin(actor.id, order, field(form, 'reason'));
+      notice = 'Cancelada.';
+    } else if (action === 'simulate') {
+      notice = `Simulación: ${simulateMoneyIn(actor.id, order)}.`;
+    }
+  } catch (e) {
+    if (!(e instanceof UserError)) console.error('[admin] order action failed', e);
+    error = userMessage(e);
+  }
+  order = getOrder(order.id)!;
+}
+
+const user = getUser(order.userId);
+const events = listEvents(order.id);
+const payments = listInbound({ orderId: order.id });
+const isDirect = order.assetChain === 'tron' && order.assetRef === env.tron.usdtContract;
+const canSimulate =
+  (order.side === 'buy' && order.status === 'awaiting_payment' && (env.FIAT_PAYOUTS !== 'live' || order.demo)) ||
+  (order.side === 'sell' && order.status === 'awaiting_deposit' && (env.CRYPTO_SENDS !== 'live' || order.demo));
+const txLink = explorerLink('tron', order.txHash, env.tron.explorerTx);
+---
+
+<AppLayout title={order.id} area="admin" current="/admin/operaciones" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <p class="muted"><a href="/admin/operaciones">Operaciones</a> · {order.side === 'buy' ? 'Compra' : 'Venta'}</p>
+        <h1>{order.id}{order.demo && <span class="ap-tag ap-tag--demo" style="margin-left: var(--s-3); vertical-align: middle">demo</span>}</h1>
+      </div>
+      <StatusBadge order={order} audience="operator" />
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+    {order.note && <Alert tone={order.status === 'review' ? 'warn' : 'info'}>{order.note}</Alert>}
+
+    <div class="ap-split">
+      <div class="ap-stack">
+        <section class="ap-card">
+          <h3>Operación</h3>
+          <dl class="ap-kv">
+            <dt>Usuario</dt>
+            <dd>{user ? <a href={`/admin/usuarios?q=${encodeURIComponent(user.email)}`}>{user.email}</a> : order.userId} · {user?.kycFullName} · CUIT {formatCuit(user?.kycTaxId ?? '')}{user?.accountType === 'business' && <span class="ap-tag">empresa</span>}</dd>
+            <dt>Fiat</dt>
+            <dd class="num">{formatFiat(order.fiatAmount, order.fiatCurrency)} <span class="muted">({toDecimal(order.fiatAmount, 2)})</span></dd>
+            <dt>USDT tesorería</dt>
+            <dd class="num">{formatCrypto(toDecimal(order.usdtAmount, USDT_DECIMALS), 'USDT', USDT_DECIMALS)}</dd>
+            <dt>Activo del usuario</dt>
+            <dd>{formatCrypto(order.assetAmount, order.assetSymbol, 8)} · {order.assetChain} {isDirect ? '(directo)' : '(con conversión)'}</dd>
+            <dt>Precio</dt>
+            <dd class="num">{formatFiat(order.price, order.fiatCurrency)} por USDT</dd>
+            {order.refRate !== null && (
+              <>
+                <dt>Cotización real</dt>
+                <dd class="num">{formatFiat(order.refRate)} por USDT</dd>
+                <dt>Reparto</dt>
+                <dd class="num">
+                  Mesa OTC {formatFiat(order.feeGateway ?? 0)} · semanal {formatFiat(order.feeWeekly ?? 0)} · margen{' '}
+                  <strong>{formatFiat(order.margin ?? 0)}</strong> <span class="muted">({formatCrypto(order.marginUsdt ?? 0, 'USDT')})</span>
+                  {order.settlementId && <span class="muted"> · liquidado en <a href="/admin/ganancias">{order.settlementId}</a></span>}
+                </dd>
+              </>
+            )}
+            {order.walletAddress && (<><dt>{order.side === 'buy' ? 'Cuenta de destino' : 'Devoluciones'}</dt><dd class="mono">{order.walletAddress}</dd></>)}
+            <dt>Canal</dt>
+            <dd>{order.channel === 'api' ? `API${order.clientRef ? ` · referencia ${order.clientRef}` : ''}` : 'Web'}</dd>
+            {order.depositAddress && (<><dt>Depósito</dt><dd class="mono">{order.depositAddress}{order.depositMemo ? ` · memo ${order.depositMemo}` : ''}</dd></>)}
+            {order.payoutCbu && (<><dt>Cobro</dt><dd>{order.payoutAlias ?? ''} <span class="mono">{order.payoutCbu}</span> · {order.payoutHolder} · CUIT {formatCuit(order.payoutTaxId ?? '')}</dd></>)}
+            {order.payoutAccount && (<><dt>Cobro BO</dt><dd>Banco {order.payoutBankCode} · cuenta {order.payoutAccount} · CI {order.payoutTaxId}</dd></>)}
+            {order.txHash && (<><dt>Tx Tron</dt><dd class="mono">{txLink ? <a href={txLink} target="_blank" rel="noopener">{order.txHash}</a> : order.txHash}</dd></>)}
+            {order.destTxHash && (<><dt>Tx destino</dt><dd class="mono">{order.destTxHash}</dd></>)}
+            {order.gatewaySwapId && (<><dt>Conversión</dt><dd class="mono">{order.gatewaySwapId} · {order.gatewayStatus}</dd></>)}
+            {order.fiatRef && (<><dt>Ref. PSP</dt><dd class="mono">{order.fiatRef}</dd></>)}
+            <dt>Vence</dt>
+            <dd>{formatDate(order.expiresAt)}</dd>
+            <dt>Creada</dt>
+            <dd>{formatDate(order.createdAt)}</dd>
+          </dl>
+        </section>
+
+        <section class="ap-card">
+          <h3>Historial</h3>
+          <ol class="ap-steps">
+            {events.map((e) => (
+              <li class="is-done">
+                <strong>{eventLabel(e.type)}</strong>
+                <span>{formatDate(e.createdAt)}{e.detail ? ` · ${e.detail}` : ''}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {payments.length > 0 && (
+          <section class="ap-card">
+            <h3>Pagos asociados</h3>
+            <dl class="ap-kv">
+              {payments.map((p) => (
+                <>
+                  <dt>{p.source} · {p.status}</dt>
+                  <dd>{p.currency === 'USDT' ? `${toDecimal(p.amount, USDT_DECIMALS)} USDT` : formatFiat(p.amount)} · {p.payerName ?? ''} {p.payerRef ?? ''} · {formatDate(p.createdAt)}</dd>
+                </>
+              ))}
+            </dl>
+          </section>
+        )}
+      </div>
+
+      <aside class="ap-stack">
+        {canSimulate && (
+          <form method="post" class="ap-card ap-form">
+            <input type="hidden" name="action" value="simulate" />
+            <h3>{order.demo ? 'Operación demo' : 'Modo de prueba'}</h3>
+            <p class="muted">{order.side === 'buy' ? 'Simula la transferencia del usuario por el monto exacto, desde su CUIT.' : 'Simula que llegó la cripto del usuario.'}</p>
+            <button class="btn btn--primary" type="submit">{order.side === 'buy' ? 'Simular pago recibido' : 'Simular depósito recibido'}</button>
+          </form>
+        )}
+        {order.side === 'buy' && ['awaiting_payment', 'expired', 'cancelled', 'review'].includes(order.status) && !order.paidAt && (
+          <form method="post" class="ap-card ap-form">
+            <input type="hidden" name="action" value="mark-paid" />
+            <h3>Marcar pago recibido</h3>
+            <p class="muted">Solo si viste la transferencia de {formatFiat(order.fiatAmount)} en la cuenta, desde el CUIT del usuario.</p>
+            <label class="field">Referencia del movimiento<input name="reference" required /></label>
+            <button class="btn btn--secondary" type="submit">Marcar como pagada</button>
+          </form>
+        )}
+        {order.status === 'review' && order.paidAt && (
+          <form method="post" class="ap-card ap-form">
+            <input type="hidden" name="action" value="retry" />
+            <h3>Reintentar</h3>
+            <p class="muted">{order.side === 'buy' ? 'Vuelve a enviar la cripto.' : 'Vuelve a pedir la transferencia de pesos.'}</p>
+            <label class="ap-check"><input type="checkbox" name="confirm" /> <span>Confirmé que el envío o la transferencia anterior no salió.</span></label>
+            <button class="btn btn--secondary" type="submit">Reintentar</button>
+          </form>
+        )}
+        {['review', 'sending', 'swapping', 'paying', 'payout_pending'].includes(order.status) && (
+          <form method="post" class="ap-card ap-form">
+            <input type="hidden" name="action" value="complete" />
+            <h3>Cerrar a mano</h3>
+            <label class="field">Referencia (hash o comprobante)<input name="reference" required /></label>
+            <button class="btn btn--secondary" type="submit">Marcar completada</button>
+          </form>
+        )}
+        {['awaiting_payment', 'awaiting_deposit', 'review', 'expired'].includes(order.status) && (
+          <form method="post" class="ap-card ap-form">
+            <input type="hidden" name="action" value="cancel" />
+            <h3>Cancelar</h3>
+            <label class="field">Motivo<input name="reason" /></label>
+            <button class="btn btn--danger" type="submit">Cancelar operación</button>
+          </form>
+        )}
+      </aside>
+    </div>
+  </div>
+</AppLayout>

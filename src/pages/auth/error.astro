@@ -1,0 +1,33 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+
+export const prerender = false;
+
+// Why a sign-in with a Cosmos account did not finish, in the customer's words.
+const REASONS: Record<string, string> = {
+  caido: 'No pudimos conectar con el inicio de sesión. Probá de nuevo en unos minutos.',
+  vencido: 'El inicio de sesión venció o se abrió en otra pestaña. Probá de nuevo.',
+  rechazado: 'No se pudo completar el inicio de sesión. Probá de nuevo.',
+  muchos: 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
+  'sin-email': 'Tu cuenta no tiene un email. Agregalo en tu cuenta y volvé a ingresar.',
+  'email-sin-confirmar': 'Ya hay una cuenta de Rampear con ese email. Confirmá el email de tu cuenta y volvé a ingresar para unirlas.',
+  'email-en-uso': 'Ese email ya está en otra cuenta de Rampear. Escribinos y lo resolvemos.',
+};
+const reason = REASONS[Astro.url.searchParams.get('motivo') ?? ''] ?? REASONS.rechazado;
+---
+
+<AppLayout title="No pudimos ingresar" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>No pudimos ingresar</h1>
+      </div>
+    </div>
+    <Alert tone="error">{reason}</Alert>
+    <div class="ap-card ap-form">
+      <a class="btn btn--primary btn--block" href="/auth/login">Ingresar de nuevo</a>
+      <a class="btn btn--secondary btn--block" href="/">Volver al inicio</a>
+    </div>
+  </div>
+</AppLayout>

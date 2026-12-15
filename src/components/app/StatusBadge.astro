@@ -1,0 +1,12 @@
+---
+import { statusLabel, statusTone } from '@/lib/order-view';
+import type { Order } from '@/server/repos/orders';
+
+interface Props {
+  order: Pick<Order, 'side' | 'status'>;
+  audience?: 'user' | 'operator';
+}
+const { order, audience = 'user' } = Astro.props;
+---
+
+<span class:list={['ap-badge', `ap-badge--${statusTone(order.status)}`]}>{statusLabel(order, audience)}</span>

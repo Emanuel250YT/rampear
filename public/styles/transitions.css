@@ -1,0 +1,28 @@
+/*
+ * Page transitions between the public pages (landing, API docs, legal pages, sign-in and sign-up):
+ * the page being left fades up fast on an accelerating curve, the next one glides in on a long
+ * decelerate. Both documents must opt in, so this file is linked by LandingLayout and by AppLayout's
+ * auth area only (the signed-in app navigates without it). The theme switch (chrome.ts) uses its
+ * own transition type and spreads in a circle instead. With reduced motion the pages only cross-fade.
+ */
+
+@view-transition { navigation: auto; }
+
+::view-transition-old(root) { animation: rampear-page-out 0.22s cubic-bezier(0.3, 0, 0.8, 0.15) both; }
+::view-transition-new(root) { animation: rampear-page-in 0.62s cubic-bezier(0.05, 0.7, 0.1, 1) 0.06s both; }
+
+/* The nav bar stays in place and only cross-fades, instead of sliding with the page. */
+.nav { view-transition-name: site-nav; }
+::view-transition-group(site-nav) { animation-duration: 0.3s; }
+
+html:active-view-transition-type(theme)::view-transition-old(root),
+html:active-view-transition-type(theme)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@keyframes rampear-page-out { to { opacity: 0; translate: 0 -28px; } }
+@keyframes rampear-page-in { from { opacity: 0; translate: 0 40px; } }
+
+/* Reduced motion: the pages cross-fade without moving. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rampear-page-out { to { opacity: 0; } }
+  @keyframes rampear-page-in { from { opacity: 0; } }
+}

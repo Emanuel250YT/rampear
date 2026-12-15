@@ -1,0 +1,60 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import SignedInNotice from '@/components/app/SignedInNotice.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { allow, createSession, verifyAgainstNobody, verifyPassword } from '@/server/auth';
+import { env } from '@/server/env';
+import { clientIp, field, safeReturnPath } from '@/server/http';
+import { findUserByEmail } from '@/server/repos/users';
+
+export const prerender = false;
+
+const back = safeReturnPath(Astro.url.searchParams.get('volver'));
+// Someone already signed in sees who they are and can switch account instead of being bounced.
+const signedIn = Astro.locals.user;
+// With Cosmos accounts on, signing in happens there; the password form below stays for setups without it.
+if (env.cosmosAuthEnabled && !signedIn) return Astro.redirect(`/auth/login?volver=${encodeURIComponent(back)}`);
+
+let error: string | null = null;
+let email = '';
+
+if (!signedIn && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = field(form, 'email').toLowerCase();
+  const password = String(form.get('password') ?? '');
+  const ip = clientIp(Astro);
+  if (!allow(`signin:${ip}`, 20, 15 * 60_000) || !allow(`signin:${email}`, 8, 15 * 60_000)) {
+    error = 'Demasiados intentos. Esperá unos minutos.';
+  } else {
+    const user = findUserByEmail(email);
+    // Same answer and similar work whether or not the email exists.
+    const ok = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstNobody(password);
+    if (!user || !ok) error = 'El email o la contraseña no coinciden.';
+    else {
+      createSession(Astro.cookies, user.id);
+      return Astro.redirect(user.role === 'admin' && back === '/app' ? '/admin' : back);
+    }
+  }
+}
+---
+
+<AppLayout title="Ingresar" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Ingresá a Rampear</h1>
+        <p>Tus operaciones y tu cuenta, en un solo lugar.</p>
+      </div>
+    </div>
+    {signedIn && <SignedInNotice user={signedIn} />}
+    {error && <Alert tone="error">{error}</Alert>}
+    {!signedIn && (
+    <form method="post" class="ap-form ap-card">
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required value={email} /></label>
+      <label class="field">Contraseña<input name="password" type="password" autocomplete="current-password" required /></label>
+      <button class="btn btn--primary btn--block" type="submit">Ingresar</button>
+      <p class="muted"><a href="/recuperar">Olvidé mi contraseña</a> · <a href="/registro">Crear cuenta</a></p>
+    </form>
+    )}
+  </div>
+</AppLayout>

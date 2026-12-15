@@ -1,0 +1,37 @@
+---
+/*
+ * A solid white cloud: overlapping circles clipped to one shape, white on top with a soft shade
+ * along the underside. Opaque on purpose (no blur at the edge, no see-through shadow). Colours come
+ * from --cloud and --cloud-shade, so the night theme can cool them. `id` keeps the clip and filter
+ * ids unique when several clouds share a page.
+ */
+interface Props {
+  id: string;
+  class?: string;
+  variant?: 'wide' | 'tall';
+}
+const { id, class: className, variant = 'wide' } = Astro.props;
+const blobs =
+  variant === 'wide'
+    ? [
+        [120, 200, 80], [215, 160, 100], [335, 135, 115], [455, 165, 95], [535, 210, 70], [300, 215, 95], [190, 225, 70], [420, 225, 80],
+      ]
+    : [
+        [150, 215, 85], [230, 145, 95], [320, 195, 100], [205, 255, 80], [300, 260, 75],
+      ];
+---
+
+<div class:list={['puff', className]} aria-hidden="true">
+  <svg viewBox="0 0 640 340">
+    <defs>
+      <clipPath id={`${id}-c`}>{blobs.map(([cx, cy, r]) => <circle cx={cx} cy={cy} r={r}></circle>)}</clipPath>
+      <filter id={`${id}-f`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"></feGaussianBlur></filter>
+    </defs>
+    <g clip-path={`url(#${id}-c)`}>
+      <rect class="puff__shade" width="640" height="340"></rect>
+      <g class="puff__body" filter={`url(#${id}-f)`} transform="translate(0 -30)">
+        {blobs.map(([cx, cy, r]) => <circle cx={cx} cy={cy} r={r}></circle>)}
+      </g>
+    </g>
+  </svg>
+</div>

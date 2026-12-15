@@ -1,0 +1,31 @@
+---
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].faq;
+---
+
+<section class="section" id="preguntas">
+  <div class="wrap faq">
+    <div class="faq__head">
+      <span class="eyebrow">{t.eyebrow}</span>
+      <h2 class="h2">{t.heading[0]}<em>{t.heading[1]}</em>{t.heading[2]}</h2>
+      <p class="lead">{t.leadBefore} <a href={site.contactUrl}>{t.leadLink}</a>.</p>
+    </div>
+    <div class="faq__list">
+      {
+        t.items.map((item, i) => (
+          <details open={i === 0}>
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,44 @@
+---
+import SectionHead from '@/components/landing/SectionHead.astro';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/*
+ * How it works, on the soft ground: the way in and the way out side by side, three numbered steps
+ * each. Money goes in one way and out the other, never resting in a balance.
+ */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].steps;
+const ids = ['in', 'out'] as const;
+---
+
+<section class="section band--soft" id="pasos">
+  <div class="wrap">
+    <SectionHead eyebrow={t.eyebrow} heading={t.heading} lead={t.lead} />
+    <div class="cards cards--2">
+      {
+        t.lanes.map((lane, l) => (
+          <article class:list={['card', 'lane', `lane--${ids[l]}`]}>
+            <header class="lane__head">
+              <span class="tag tag--solid">{lane.name}</span>
+              <span class="lane__flow">{lane.flow}</span>
+            </header>
+            <ol class="steps">
+              {lane.steps.map((s, i) => (
+                <li class="step">
+                  <span class="step__num mono">0{i + 1}</span>
+                  <div>
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

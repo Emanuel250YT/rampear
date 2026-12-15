@@ -1,0 +1,204 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { formatCuit } from '@/server/domain/argentina';
+import { decideKyc } from '@/server/domain/admin';
+import { identityChecksEnabled, syncIdentityCheck } from '@/server/domain/kyc';
+import { field } from '@/server/http';
+import { listUsers, type AccountType, type KycStatus, type User } from '@/server/repos/users';
+
+export const prerender = false;
+
+const actor = Astro.locals.user!;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const decision = field(form, 'decision');
+  if (decision === 'approved' || decision === 'rejected') {
+    await decideKyc(actor.id, field(form, 'userId'), decision, field(form, 'note') || null);
+    notice = decision === 'approved' ? 'Datos aprobados.' : 'Datos rechazados.';
+  } else if (field(form, 'action') === 'kyc-sync') {
+    try {
+      const outcome = await syncIdentityCheck(field(form, 'userId'));
+      notice = { approved: 'KYC aprobó el documento y coincide: la cuenta quedó aprobada.', rejected: 'KYC rechazó la verificación.', operator: 'KYC terminó: falta tu decisión.', waiting: 'La verificación sigue abierta en KYC.', ignored: 'No hay nada nuevo en KYC.' }[outcome];
+    } catch (e) {
+      notice = `No pudimos consultar a KYC: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+}
+
+const checks = identityChecksEnabled();
+const ID_CHECK_LABEL: Record<string, string> = {
+  'Not Started': 'sin empezar',
+  'In Progress': 'en curso',
+  Approved: 'aprobado',
+  Declined: 'rechazado',
+  'In Review': 'en revisión en KYC',
+  Expired: 'vencido',
+  Abandoned: 'abandonado',
+  'Kyc Expired': 'vencido',
+  Resubmitted: 'reenvío pedido',
+  'Awaiting User': 'esperando al usuario',
+};
+/** The identity check in one line for the operator. */
+function documentLine(u: User): string | null {
+  if (!u.kycSessionStatus) return checks && u.kycStatus === 'pending' ? 'Documento: falta que lo verifique' : null;
+  const who = u.accountType === 'business' ? 'Documento del representante' : 'Documento';
+  const label = ID_CHECK_LABEL[u.kycSessionStatus] ?? u.kycSessionStatus;
+  if (u.kycSessionStatus !== 'Approved' || !u.kycCheck) return `${who}: ${label}`;
+  return u.kycCheck.matches ? `${who}: aprobado, coincide` : `${who}: aprobado, no coincide ${u.kycCheck.problems.join(', ')}`;
+}
+
+const kycFilter = (Astro.url.searchParams.get('kyc') as KycStatus | null) ?? undefined;
+const typeParam = Astro.url.searchParams.get('tipo');
+const typeFilter: AccountType | undefined = typeParam === 'empresa' ? 'business' : typeParam === 'persona' ? 'person' : undefined;
+const q = Astro.url.searchParams.get('q')?.trim() ?? '';
+const users = listUsers({ kyc: kycFilter, type: typeFilter, query: q || undefined, limit: 200 });
+const TYPES: [string, string][] = [
+  ['', 'Todos los tipos'],
+  ['persona', 'Personas'],
+  ['empresa', 'Empresas'],
+];
+/** Keeps the other filter and the search when one filter changes. */
+function filterHref(next: { kyc?: string; tipo?: string }): string {
+  const params = new URLSearchParams();
+  const kyc = next.kyc ?? kycFilter ?? '';
+  const tipo = next.tipo ?? typeParam ?? '';
+  if (kyc) params.set('kyc', kyc);
+  if (tipo) params.set('tipo', tipo);
+  if (q) params.set('q', q);
+  return `?${params}`;
+}
+const FILTERS: [string, string][] = [
+  ['', 'Todos'],
+  ['pending', 'Por revisar'],
+  ['approved', 'Aprobados'],
+  ['rejected', 'Rechazados'],
+  ['none', 'Sin datos'],
+];
+const KYC_LABEL: Record<KycStatus, string> = { none: 'Sin datos', pending: 'Por revisar', approved: 'Aprobado', rejected: 'Rechazado' };
+const KYC_TONE: Record<KycStatus, string> = { none: '', pending: 'ap-badge--wait', approved: 'ap-badge--ok', rejected: 'ap-badge--bad' };
+---
+
+<AppLayout title="Usuarios" area="admin" current="/admin/usuarios" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Usuarios</h1>
+        <p>
+          Personas: el CUIT tiene que corresponder a la persona (constancia en ARCA) y el nombre coincidir. Empresas: constancia de CUIT de la empresa, estatuto o
+          contrato social y poder del representante.
+        </p>
+      </div>
+      <form class="ap-search" method="get">
+        {kycFilter && <input type="hidden" name="kyc" value={kycFilter} />}
+        {typeParam && <input type="hidden" name="tipo" value={typeParam} />}
+        <input name="q" value={q} placeholder="Email, nombre o CUIT" />
+        <button class="btn btn--secondary btn--sm" type="submit">Buscar</button>
+      </form>
+    </div>
+    {notice && <Alert tone="ok">{notice}</Alert>}
+    <div class="ap-filterbar">
+      <nav class="ap-filters" aria-label="Estado">
+        {FILTERS.map(([key, label]) => <a href={filterHref({ kyc: key })} aria-current={(kycFilter ?? '') === key ? 'true' : undefined}>{label}</a>)}
+      </nav>
+      <nav class="ap-filters" aria-label="Tipo de cuenta">
+        {TYPES.map(([key, label]) => <a href={filterHref({ tipo: key })} aria-current={(typeParam ?? '') === key ? 'true' : undefined}>{label}</a>)}
+      </nav>
+    </div>
+    <section class="ap-card ap-card--flush ap-scroll">
+      {
+        users.length === 0 ? (
+          <p class="ap-empty">Sin usuarios.</p>
+        ) : (
+          <table class="ap-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Identidad</th>
+                <th>Estado</th>
+                <th>Alta</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr>
+                  <td>
+                    <strong>{u.name}</strong>
+                    <br />
+                    <span class="muted">{u.email}</span>
+                    {u.accountType === 'business' && <span class="ap-tag">empresa</span>}
+                    {u.demo && <span class="ap-tag ap-tag--demo">demo</span>}
+                    {u.role === 'admin' && <span class="ap-tag">admin</span>}
+                    {!u.emailVerifiedAt && <span class="muted"> · email sin confirmar</span>}
+                    {u.authSub && <span class="muted"> · cuenta Cosmos</span>}
+                  </td>
+                  <td>
+                    {u.kycFullName && u.accountType === 'business' ? (
+                      <>
+                        {u.kycFullName}
+                        <br />
+                        <span class="muted">CUIT {formatCuit(u.kycTaxId ?? '')}</span>
+                        <br />
+                        <span class="muted">
+                          Representante: {u.kycRepName} · DNI {u.kycRepDocNumber} · {u.kycRepRole}
+                        </span>
+                      </>
+                    ) : u.kycFullName ? (
+                      <>
+                        {u.kycFullName}
+                        <br />
+                        <span class="muted">
+                          {u.country === 'AR' ? `DNI ${u.kycDocNumber} · CUIT ${formatCuit(u.kycTaxId ?? '')}` : `CI ${u.kycDocNumber}`} · {u.kycBirthDate}
+                        </span>
+                      </>
+                    ) : (
+                      <span class="muted">—</span>
+                    )}
+                  </td>
+                  <td>
+                    <span class:list={['ap-badge', KYC_TONE[u.kycStatus]]}>{KYC_LABEL[u.kycStatus]}</span>
+                    {u.kycNote && <div class="muted">{u.kycNote}</div>}
+                    {documentLine(u) && <div class="muted">{documentLine(u)}</div>}
+                    {u.kycCheck && !u.kycCheck.matches && (
+                      <div class="muted">
+                        Dice: {[u.kycCheck.fullName, u.kycCheck.documentNumber, u.kycCheck.dateOfBirth, u.kycCheck.issuingState].filter(Boolean).join(' · ') || 'sin datos'}
+                      </div>
+                    )}
+                    {u.kycCheck && u.kycCheck.warnings.length > 0 && <div class="muted">Alertas: {u.kycCheck.warnings.join(', ')}</div>}
+                    {checks && u.kycSessionId && u.kycStatus === 'pending' && (
+                      <form method="post">
+                        <input type="hidden" name="userId" value={u.id} />
+                        <button class="ap-linkbtn" style="text-decoration: underline; text-underline-offset: 3px" name="action" value="kyc-sync" type="submit">
+                          Consultar KYC
+                        </button>
+                      </form>
+                    )}
+                  </td>
+                  <td>{formatDate(u.createdAt)}</td>
+                  <td>
+                    {u.kycStatus === 'pending' && (
+                      <form method="post" class="ap-actions">
+                        <input type="hidden" name="userId" value={u.id} />
+                        <input name="note" placeholder="Motivo si rechazás" style="height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--card);font:inherit" />
+                        <button class="btn btn--primary btn--sm" name="decision" value="approved" type="submit">
+                          Aprobar
+                        </button>
+                        <button class="btn btn--danger btn--sm" name="decision" value="rejected" type="submit">
+                          Rechazar
+                        </button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+  </div>
+</AppLayout>

@@ -1,0 +1,28 @@
+---
+import OrderList from '@/components/app/OrderList.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { listOrders } from '@/server/repos/orders';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const orders = listOrders({ userId: user.id, limit: 200 });
+---
+
+<AppLayout title="Operaciones" current="/app/operaciones">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Operaciones</h1>
+        <p>Todas tus compras y ventas, con su estado.</p>
+      </div>
+      <div class="ap-actions">
+        <a class="btn btn--secondary" href="/app/vender">Vender</a>
+        <a class="btn btn--primary" href="/app/comprar">Comprar</a>
+      </div>
+    </div>
+    <section class="ap-card ap-card--flush">
+      <OrderList orders={orders} />
+    </section>
+  </div>
+</AppLayout>

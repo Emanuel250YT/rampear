@@ -1,0 +1,126 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { allow } from '@/server/auth';
+import { assetChoices, isPlausibleAddress } from '@/server/domain/assets';
+import { field } from '@/server/http';
+import { addWallet, countWallets, findWallet, listWallets, MAX_WALLETS, removeWallet } from '@/server/repos/wallets';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+let error: string | null = null;
+let notice: string | null = null;
+const values = { chain: 'tron', address: '', label: '' };
+
+// One entry per network on offer, Tron first.
+const networks = [...new Map((await assetChoices()).map((a) => [a.chain, a.chainName])).entries()];
+const chainName = (chain: string) => networks.find(([c]) => c === chain)?.[1] ?? chain;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = field(form, 'action');
+  if (!allow(`wallets:${user.id}`, 30, 60 * 60_000)) error = 'Hiciste muchos cambios seguidos. Esperá un rato.';
+  else if (action === 'remove') {
+    notice = removeWallet(user.id, field(form, 'id')) ? 'Billetera quitada. Ya no se le puede enviar por API.' : null;
+  } else {
+    values.chain = field(form, 'chain') || 'tron';
+    values.address = field(form, 'address').trim();
+    values.label = field(form, 'label').trim();
+    if (!networks.some(([c]) => c === values.chain)) error = 'Elegí una red de la lista.';
+    else if (!isPlausibleAddress(values.chain, values.address)) error = `Esa no es una dirección de ${chainName(values.chain)}. Copiala de nuevo desde tu billetera.`;
+    else if (values.label.length < 2 || values.label.length > 40) error = 'Ponele un nombre de 2 a 40 letras, por ejemplo "Mi billetera" o "Tesorería".';
+    else if (findWallet(user.id, values.chain, values.address)) error = 'Esa billetera ya está autorizada.';
+    else if (countWallets(user.id) >= MAX_WALLETS) error = `Podés tener hasta ${MAX_WALLETS} billeteras autorizadas. Quitá alguna que ya no uses.`;
+    else {
+      addWallet({ userId: user.id, chain: values.chain, address: values.address, label: values.label });
+      notice = 'Billetera autorizada.';
+      values.address = '';
+      values.label = '';
+    }
+  }
+}
+
+const wallets = listWallets(user.id);
+---
+
+<AppLayout title="Billeteras autorizadas" current="/app/billeteras">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Billeteras autorizadas</h1>
+        <p>
+          Las direcciones donde recibís tus compras. Por API solo se puede enviar a estas, así una clave filtrada no puede mandar tus USDT a otro lado. Solo se agregan o se quitan desde acá, con tu sesión.
+        </p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+
+    <div class="ap-split">
+      <section class="ap-card ap-card--flush">
+        {
+          wallets.length === 0 ? (
+            <p class="ap-empty">Todavía no autorizaste billeteras. La primera queda guardada cuando compres, o agregala acá.</p>
+          ) : (
+            <div class="ap-scroll">
+              <table class="ap-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Red</th>
+                    <th>Dirección</th>
+                    <th>Desde</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {wallets.map((w) => (
+                    <tr>
+                      <td>{w.label}</td>
+                      <td>{chainName(w.chain)}</td>
+                      <td class="mono">{w.address}</td>
+                      <td>{formatDate(w.createdAt)}</td>
+                      <td class="r">
+                        <form method="post">
+                          <input type="hidden" name="action" value="remove" />
+                          <input type="hidden" name="id" value={w.id} />
+                          <button class="ap-linkbtn" type="submit">Quitar</button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </section>
+
+      <form method="post" class="ap-card ap-form">
+        <h3>Autorizar una billetera</h3>
+        <label class="field">
+          Red
+          <select name="chain">
+            {networks.map(([chain, name]) => (
+              <option value={chain} selected={values.chain === chain}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="field">
+          Dirección
+          <input name="address" autocomplete="off" spellcheck="false" required value={values.address} />
+          <small>Solo la dirección pública. Nunca te vamos a pedir claves privadas ni frases de recuperación.</small>
+        </label>
+        <label class="field">
+          Nombre
+          <input name="label" required maxlength="40" value={values.label} placeholder="Mi billetera, Tesorería" />
+        </label>
+        <button class="btn btn--primary" type="submit">Autorizar</button>
+      </form>
+    </div>
+  </div>
+</AppLayout>

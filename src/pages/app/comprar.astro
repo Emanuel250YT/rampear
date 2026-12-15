@@ -1,0 +1,142 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AssetSelect from '@/components/app/AssetSelect.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { ownerPhrase, sentence, verifyLinkText } from '@/lib/account';
+import { assetChoices } from '@/server/domain/assets';
+import { UserError, userMessage } from '@/server/domain/errors';
+import { formatFiat } from '@/server/domain/money';
+import { createBuyOrder } from '@/server/domain/orders';
+import { allow } from '@/server/auth';
+import { field } from '@/server/http';
+import { arsPrices } from '@/server/domain/pricing';
+import { getSettings, limitsFor } from '@/server/repos/settings';
+import { canOperate } from '@/server/repos/users';
+import { listWallets } from '@/server/repos/wallets';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const currency = user.country === 'BO' ? 'BOB' : 'ARS';
+const settings = getSettings();
+const limits = limitsFor(settings, user.accountType);
+const ready = canOperate(user);
+let error: string | null = null;
+const values = { amount: '', amountIn: 'fiat', asset: '', wallet: '' };
+
+if (ready && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  values.amount = field(form, 'amount');
+  values.amountIn = field(form, 'amountIn') === 'usdt' ? 'usdt' : 'fiat';
+  values.asset = field(form, 'asset');
+  values.wallet = field(form, 'wallet');
+  if (!allow(`order:${user.id}`, 12, 60 * 60_000)) error = 'Creaste muchas operaciones seguidas. Esperá un rato.';
+  else {
+    try {
+      const order = await createBuyOrder(user, {
+        fiatCurrency: currency,
+        amountText: values.amount,
+        amountIn: values.amountIn === 'usdt' ? 'usdt' : 'fiat',
+        assetKey: values.asset,
+        walletAddress: values.wallet,
+      });
+      return Astro.redirect(`/app/operaciones/${order.id}`);
+    } catch (e) {
+      if (!(e instanceof UserError)) console.error('[buy] create failed', e);
+      error = userMessage(e);
+    }
+  }
+}
+
+const choices = ready ? await assetChoices() : [];
+const wallets = ready ? listWallets(user.id) : [];
+const fiatWord = currency === 'ARS' ? 'pesos' : 'bolivianos';
+const price = currency === 'ARS' ? ((await arsPrices(settings).catch(() => null))?.buy ?? 0) : settings.buyPriceBob;
+---
+
+<AppLayout title="Comprar" current="/app/comprar">
+  <div class="ap-split">
+    <div class="ap-stack">
+      <div class="ap-head">
+        <div>
+          <h1>Comprar USDT</h1>
+          <p>Elegí cuánto pagar o cuánto recibir, y tu cuenta de destino. Después te mostramos a qué cuenta transferir.</p>
+        </div>
+      </div>
+      {
+        !ready ? (
+          <Alert tone="warn">
+            Para comprar, primero <a href="/app/identidad">{verifyLinkText(user)}</a>.
+          </Alert>
+        ) : (
+          <>
+            {error && <Alert tone="error">{error}</Alert>}
+            <form method="post" class="ap-form ap-card" data-quote-form data-side="buy">
+              <AssetSelect choices={choices} selected={values.asset} label="Recibís" />
+              <div class="field ap-amount">
+                <div class="ap-amount__head">
+                  <label for="amount" data-amount-label data-fiat={`Pagás (${fiatWord})`} data-usdt="Querés recibir (USDT)">
+                    {values.amountIn === 'usdt' ? 'Querés recibir (USDT)' : `Pagás (${fiatWord})`}
+                  </label>
+                  <div class="ap-seg" role="radiogroup" aria-label="Escribir el monto en">
+                    <label><input type="radio" name="amountIn" value="fiat" checked={values.amountIn !== 'usdt'} /> <span>{currency === 'ARS' ? 'Pesos' : 'Bolivianos'}</span></label>
+                    <label data-direct-only><input type="radio" name="amountIn" value="usdt" checked={values.amountIn === 'usdt'} /> <span>USDT</span></label>
+                  </div>
+                </div>
+                <input
+                  id="amount"
+                  name="amount"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  required
+                  value={values.amount}
+                  placeholder={values.amountIn === 'usdt' ? '100' : currency === 'ARS' ? '100.000' : '700'}
+                  data-placeholder-fiat={currency === 'ARS' ? '100.000' : '700'}
+                  data-placeholder-usdt="100"
+                />
+                <small>
+                  Mínimo {formatFiat(limits.minOrderArs, currency)} · máximo {formatFiat(limits.maxOrderArs, currency)}
+                </small>
+              </div>
+              <label class="field">
+                Cuenta de destino
+                <input name="wallet" autocomplete="off" spellcheck="false" required value={values.wallet} data-wallet list="authorized-wallets" />
+                <datalist id="authorized-wallets">
+                  {wallets.map((w) => (
+                    <option value={w.address} data-chain={w.chain}>
+                      {w.label}
+                    </option>
+                  ))}
+                </datalist>
+                <small data-wallet-hint>Pegá la dirección de tu billetera en la red Tron. Te enviamos directo ahí.</small>
+                <small class="muted">
+                  {wallets.length ? 'Elegí una de tus billeteras autorizadas o pegá otra: queda autorizada.' : 'La dirección que uses queda en tus billeteras autorizadas.'} <a href="/app/billeteras">Ver billeteras</a>
+                </small>
+              </label>
+              <div class="ap-quote" data-quote hidden>
+                <span class="muted" data-quote-label data-fiat="Recibís aproximadamente" data-usdt="Pagás">Recibís aproximadamente</span>
+                <span class="ap-quote__main" data-quote-main />
+                <span class="muted" data-quote-meta />
+              </div>
+              <button class="btn btn--primary btn--block" type="submit">
+                Continuar
+              </button>
+            </form>
+          </>
+        )
+      }
+    </div>
+    <aside class="ap-card">
+      <h3>Cómo funciona</h3>
+      <ol class="ap-steps">
+        <li class="is-now"><strong>Creás la orden</strong><span>El precio queda fijo por {settings.buyExpiryMinutes} minutos.</span></li>
+        <li><strong>Transferís desde tu banco</strong><span>{sentence(`El monto exacto, desde una cuenta ${ownerPhrase(user)}`)}</span></li>
+        <li><strong>Te enviamos la cripto</strong><span>Apenas llega tu transferencia, directo a tu cuenta de destino.</span></li>
+      </ol>
+      {price > 0 && <p class="muted">Precio de compra ahora: {formatFiat(price, currency)} por USDT.</p>}
+    </aside>
+  </div>
+  <script>
+    import '@/scripts/order-form';
+  </script>
+</AppLayout>

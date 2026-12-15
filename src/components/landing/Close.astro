@@ -1,0 +1,39 @@
+---
+import { icons } from '@/components/landing/icons';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/* The closing call to action, on the lime-tinted band: the heading and button left, three short facts right. */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang];
+const glyphs = [icons.verify, icons.price, icons.ownAccount];
+---
+
+<section class="close band--tint">
+  <div class="wrap close__inner">
+    <div class="close__copy">
+      <h2 class="h2 close__title">{t.close.title}</h2>
+      <p>{t.close.text}</p>
+      <a class="btn btn--ink" href={site.signupUrl}>
+        {t.nav.signup}
+        <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
+      </a>
+    </div>
+    <ul class="close__points">
+      {
+        t.close.points.map((point, i) => (
+          <li>
+            <span class="close__icon"><Fragment set:html={glyphs[i]} /></span>
+            <div>
+              <strong>{point.title}</strong>
+              <span>{point.text}</span>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

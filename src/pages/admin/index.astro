@@ -1,0 +1,210 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import OrderList from '@/components/app/OrderList.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate, outcomeLabel } from '@/lib/order-view';
+import { clearDemo, demoAllowed, demoCounts, DEMO_PASSWORD, loadDemo } from '@/server/domain/demo';
+import { userMessage } from '@/server/domain/errors';
+import { formatCrypto, formatFiat } from '@/server/domain/money';
+import { arsPrices, type ArsPrices } from '@/server/domain/pricing';
+import { authProblems, env, kycProblems, liveModeProblems } from '@/server/env';
+import { usingPublicKey } from '@/server/integrations/gateway';
+import { depositAccount, fiatRail, type FiatRailBalance } from '@/server/integrations/fiat-rail';
+import { balances, treasuryAddress, type TreasuryBalances } from '@/server/integrations/tron';
+import { countByStatus, listOrders } from '@/server/repos/orders';
+import { listInbound, listWebhooks } from '@/server/repos/payments';
+import { getSettings, getState } from '@/server/repos/settings';
+import { countPendingKyc } from '@/server/repos/users';
+
+export const prerender = false;
+
+let demoNotice: string | null = null;
+let demoError: string | null = null;
+if (Astro.request.method === 'POST') {
+  const action = (await Astro.request.formData()).get('action');
+  try {
+    if (action === 'demo-load') {
+      const r = await loadDemo(Astro.locals.user!.id);
+      demoNotice = `Datos demo cargados: ${r.users} clientes y ${r.orders} operaciones.`;
+    } else if (action === 'demo-clear') {
+      const r = clearDemo(Astro.locals.user!.id);
+      demoNotice = `Datos demo borrados: ${r.users} clientes y ${r.orders} operaciones.`;
+    }
+  } catch (e) {
+    demoError = userMessage(e, 'No pudimos cargar los datos demo.');
+  }
+}
+const demo = demoCounts();
+
+const settings = getSettings();
+const problems = liveModeProblems();
+const counts = countByStatus();
+const attention = listOrders({ status: ['review'], limit: 20 });
+const pendingKyc = countPendingKyc();
+const unmatched = listInbound({ status: ['unmatched', 'review'], limit: 50 }).length;
+const heartbeat = Number(getState('worker_heartbeat') ?? 0);
+const workerAlive = heartbeat > Date.now() - Math.max(60_000, env.WORKER_INTERVAL_MS * 4);
+const lastWebhook = listWebhooks(1)[0];
+
+const treasury = treasuryAddress();
+let tron: TreasuryBalances | null = null;
+let tronError: string | null = null;
+if (treasury) {
+  try {
+    tron = await balances(treasury);
+  } catch (e) {
+    tronError = e instanceof Error ? e.message : String(e);
+  }
+}
+const account = await depositAccount();
+let ars: FiatRailBalance | null = null;
+let arsError: string | null = null;
+if (env.FIAT_RAIL_API_KEY && env.FIAT_RAIL_ARS_ACCOUNT_ID) {
+  try {
+    ars = await fiatRail.balance(env.FIAT_RAIL_ARS_ACCOUNT_ID);
+  } catch (e) {
+    arsError = e instanceof Error ? e.message : String(e);
+  }
+}
+const prices: ArsPrices | null = await arsPrices(settings).catch(() => null);
+const open = (counts.awaiting_payment ?? 0) + (counts.awaiting_deposit ?? 0);
+const moving = ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pending'].reduce((n, s) => n + (counts[s] ?? 0), 0);
+---
+
+<AppLayout title="Operador" area="admin" current="/admin" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Resumen</h1>
+        <p>Pagos en pesos {env.FIAT_PAYOUTS === 'live' ? 'reales' : 'simulados'} · envíos cripto {env.CRYPTO_SENDS === 'live' ? 'reales' : 'simulados'} · Tron {env.TRON_NETWORK}</p>
+      </div>
+      <div class="ap-actions">
+        <span class:list={['ap-badge', workerAlive ? 'ap-badge--ok' : 'ap-badge--bad']}>{workerAlive ? 'Worker activo' : 'Worker detenido'}</span>
+        {settings.paused && <span class="ap-badge ap-badge--wait">Operaciones pausadas</span>}
+      </div>
+    </div>
+
+    {demoNotice && <Alert tone="ok">{demoNotice}</Alert>}
+    {demoError && <Alert tone="error">{demoError}</Alert>}
+    {problems.map((p) => <Alert tone="error">{p}</Alert>)}
+    {kycProblems().map((p) => <Alert tone="warn">{p}</Alert>)}
+    {authProblems().map((p) => <Alert tone="warn">{p}</Alert>)}
+    {(env.FIAT_PAYOUTS !== 'live' || env.CRYPTO_SENDS !== 'live') && <Alert tone="warn">Modo de prueba: lo que esté en dry-run se simula y no mueve dinero real.</Alert>}
+    {!prices && <Alert tone="error">No hay cotización de mercado: las operaciones en pesos no se pueden cotizar hasta que vuelva.</Alert>}
+    {!workerAlive && <Alert tone="error">El worker no reporta desde {heartbeat ? formatDate(heartbeat) : 'nunca'}. Sin él no se envía cripto ni se pagan pesos (npm run worker).</Alert>}
+
+    <div class="ap-grid">
+      <section class="ap-card">
+        <div class="ap-card__head"><h3>Tesorería USDT (Tron)</h3></div>
+        {
+          tron ? (
+            <>
+              <div class="ap-stat">
+                <strong>{formatCrypto(tron.usdtMicro, 'USDT')}</strong>
+                <span>{(tron.trxSun / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 2 })} TRX para energía</span>
+              </div>
+              <p class="mono muted">{tron.address}</p>
+            </>
+          ) : (
+            <p class="muted">{treasury ? `No se pudo leer: ${tronError}` : 'Falta TRON_TREASURY_PRIVATE_KEY.'}</p>
+          )
+        }
+      </section>
+      <section class="ap-card">
+        <div class="ap-card__head"><h3>Cuenta en pesos (PSP)</h3></div>
+        {
+          ars ? (
+            <>
+              <div class="ap-stat">
+                <strong>{formatFiat(Math.round(ars.netBalance * 100))}</strong>
+                <span>neto · saldo {formatFiat(Math.round(ars.balance * 100))} · comisiones pendientes {formatFiat(Math.round(ars.pendingFees * 100))}</span>
+              </div>
+              {account && (
+                <p class="muted">
+                  {account.alias} · {account.company ?? account.name} · {account.status}
+                </p>
+              )}
+            </>
+          ) : (
+            <p class="muted">{env.FIAT_RAIL_API_KEY ? (arsError ?? 'Falta FIAT_RAIL_ARS_ACCOUNT_ID.') : 'Falta FIAT_RAIL_API_KEY.'}</p>
+          )
+        }
+      </section>
+      <section class="ap-card">
+        <div class="ap-card__head"><h3>Operaciones</h3></div>
+        <dl class="ap-kv">
+          <dt>Esperando dinero</dt>
+          <dd class="num">{open}</dd>
+          <dt>En curso</dt>
+          <dd class="num">{moving}</dd>
+          <dt>En revisión</dt>
+          <dd class="num">{counts.review ?? 0}</dd>
+          <dt>Completadas</dt>
+          <dd class="num">{counts.completed ?? 0}</dd>
+        </dl>
+      </section>
+      <section class="ap-card">
+        <div class="ap-card__head"><h3>Pendientes</h3></div>
+        <dl class="ap-kv">
+          <dt>Identidades</dt>
+          <dd><a href="/admin/usuarios?kyc=pending">{pendingKyc} por revisar</a></dd>
+          <dt>Pagos sin asignar</dt>
+          <dd><a href="/admin/pagos">{unmatched}</a></dd>
+          <dt>Último webhook</dt>
+          <dd>{lastWebhook ? <a href="/admin/webhooks">{outcomeLabel(lastWebhook.outcome)}</a> : 'Ninguno todavía'}{lastWebhook && <span class="muted"> · {formatDate(lastWebhook.createdAt)}</span>}</dd>
+          <dt>Mercado</dt>
+          <dd class="num">{prices ? <a href="/admin/ajustes">{formatFiat(prices.market.rate)}</a> : 'Sin cotización'}</dd>
+          <dt>Compra</dt>
+          <dd class="num">{prices ? <a href="/admin/ajustes">{formatFiat(prices.buy)}</a> : '—'}</dd>
+          <dt>Venta</dt>
+          <dd class="num">{prices ? <a href="/admin/ajustes">{formatFiat(prices.sell)}</a> : '—'}</dd>
+          <dt>Cuentas</dt>
+          <dd>{env.cosmosAuthEnabled ? 'Cosmos' : 'Propias'}</dd>
+          <dt>Verificación</dt>
+          <dd>{env.idCheckEnabled ? (env.KYC_API_KEY?.startsWith('test_') ? 'KYC, prueba' : 'KYC') : 'Manual'}</dd>
+          <dt>Pasarela</dt>
+          <dd>{env.gatewayEnabled ? (usingPublicKey() ? 'Clave pública, 0,65% por swap' : 'Clave de la organización') : 'Solo con Tron mainnet'}</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="ap-card ap-card--flush">
+      <div class="ap-card__head" style="padding: var(--s-5) var(--s-5) 0">
+        <h2>En revisión</h2>
+        <a class="muted" href="/admin/operaciones?f=review">Ver todas</a>
+      </div>
+      <OrderList orders={attention} base="/admin/operaciones" empty="Nada para revisar." />
+    </section>
+
+    <section class="ap-card ap-demo" id="demo">
+      <div>
+        <h3>Datos demo</h3>
+        {
+          demo.users > 0 ? (
+            <p class="muted">
+              Cargados: {demo.users} clientes y {demo.orders} operaciones de ejemplo. Llevan la etiqueta demo, no mueven plata y no suman a tus ganancias. Para entrar como cliente: demo.lucia@rampear.example o demo.empresa@rampear.example, clave {DEMO_PASSWORD}.
+            </p>
+          ) : (
+            <p class="muted">No hay datos demo: todo lo que ves es real. Si querés ver el panel en uso, cargá clientes y operaciones de ejemplo a los precios de ahora. Se borran con un clic.</p>
+          )
+        }
+      </div>
+      <form method="post">
+        {
+          demo.users > 0 ? (
+            <button class="btn btn--secondary" type="submit" name="action" value="demo-clear">Borrar datos demo</button>
+          ) : (
+            <button class="btn btn--secondary" type="submit" name="action" value="demo-load" disabled={!demoAllowed()} title={demoAllowed() ? undefined : 'Solo en modo de prueba'}>
+              Cargar datos demo
+            </button>
+          )
+        }
+      </form>
+    </section>
+  </div>
+</AppLayout>
+
+<style>
+  .ap-demo { display: flex; gap: var(--s-5); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .ap-demo > div { flex: 1 1 420px; display: grid; gap: var(--s-2); }
+</style>

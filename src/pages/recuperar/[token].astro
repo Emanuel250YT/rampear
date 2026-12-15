@@ -1,0 +1,57 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { consumeResetToken, createSession, destroyAllSessions, hashPassword, passwordProblem, readResetToken } from '@/server/auth';
+import { env } from '@/server/env';
+import { setPassword } from '@/server/repos/users';
+
+export const prerender = false;
+
+if (env.cosmosAuthEnabled) return Astro.redirect('/auth/login');
+
+const token = Astro.params.token ?? '';
+const userId = readResetToken(token);
+let error: string | null = null;
+
+if (userId && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const password = String(form.get('password') ?? '');
+  error = passwordProblem(password);
+  if (!error) {
+    setPassword(userId, await hashPassword(password));
+    consumeResetToken(token);
+    destroyAllSessions(userId);
+    createSession(Astro.cookies, userId);
+    return Astro.redirect('/app');
+  }
+}
+---
+
+<AppLayout title="Nueva contraseña" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Elegí una contraseña nueva</h1>
+      </div>
+    </div>
+    {
+      !userId ? (
+        <Alert tone="error">
+          El link venció o ya se usó. <a href="/recuperar">Pedí otro</a>.
+        </Alert>
+      ) : (
+        <>
+          {error && <Alert tone="error">{error}</Alert>}
+          <form method="post" class="ap-form ap-card">
+            <label class="field">
+              Contraseña nueva
+              <input name="password" type="password" autocomplete="new-password" minlength="10" required />
+              <small>Al menos 10 caracteres, con letras y números. Se cierran tus otras sesiones.</small>
+            </label>
+            <button class="btn btn--primary btn--block" type="submit">Guardar contraseña</button>
+          </form>
+        </>
+      )
+    }
+  </div>
+</AppLayout>

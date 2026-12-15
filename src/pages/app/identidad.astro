@@ -1,0 +1,343 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { identityTitle, isBusiness } from '@/lib/account';
+import { cuitMatchesDni, digitsOnly, formatCuit, isCompanyCuit, isValidCuit, isValidDni } from '@/server/domain/argentina';
+import { UserError } from '@/server/domain/errors';
+import { identityCheckUrl, identityChecksEnabled, needsIdentityCheck, syncIdentityCheck } from '@/server/domain/kyc';
+import { field } from '@/server/http';
+import { audit } from '@/server/repos/payments';
+import { getUser, setAccountType, submitBusinessKyc, submitKyc } from '@/server/repos/users';
+
+export const prerender = false;
+
+let user = Astro.locals.user!;
+let error: string | null = null;
+const values = {
+  fullName: user.kycFullName ?? '',
+  docNumber: user.kycDocNumber ?? '',
+  taxId: user.kycTaxId ?? '',
+  birthDate: user.kycBirthDate ?? '',
+  repName: user.kycRepName ?? '',
+  repDocNumber: user.kycRepDocNumber ?? '',
+  repRole: user.kycRepRole ?? '',
+};
+const editable = user.kycStatus === 'none' || user.kycStatus === 'rejected';
+const isAr = user.country === 'AR';
+
+/** The note as a sentence that ends in a period. */
+const sentenceEnd = (note: string): string => (/[.!?]$/.test(note.trim()) ? note.trim() : `${note.trim()}.`);
+
+function age(isoDate: string): number {
+  const born = new Date(`${isoDate}T00:00:00`);
+  const today = new Date();
+  let years = today.getFullYear() - born.getFullYear();
+  if (today < new Date(today.getFullYear(), born.getMonth(), born.getDate())) years--;
+  return years;
+}
+
+function personProblem(): string | null {
+  if (values.fullName.split(' ').length < 2) return 'Escribí tu nombre y apellido como figuran en tu documento.';
+  if (isAr && !isValidDni(values.docNumber)) return 'El DNI tiene 7 u 8 números.';
+  if (!isAr && values.docNumber.length < 5) return 'Revisá el número de CI.';
+  if (isAr && !isValidCuit(values.taxId)) return 'Ese CUIT o CUIL no es válido. Son 11 números.';
+  if (isAr && isCompanyCuit(values.taxId)) return 'Ese CUIT es de una empresa. Para operar con él, pasá a una cuenta de empresa.';
+  if (isAr && !cuitMatchesDni(values.taxId, values.docNumber)) return 'El CUIT o CUIL no corresponde a ese DNI.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.birthDate) || Number.isNaN(Date.parse(values.birthDate))) return 'Revisá la fecha de nacimiento.';
+  if (age(values.birthDate) < 18) return 'Tenés que ser mayor de 18 años para operar.';
+  return null;
+}
+
+function businessProblem(): string | null {
+  if (values.fullName.length < 3) return 'Escribí la razón social como figura en la constancia de CUIT.';
+  if (!isValidCuit(values.taxId)) return 'Ese CUIT no es válido. Son 11 números.';
+  if (!isCompanyCuit(values.taxId)) return 'Ese CUIT es de una persona: los de empresas empiezan con 30, 33 o 34. Si sos monotributista, usá una cuenta personal.';
+  if (values.repName.split(' ').length < 2) return 'Escribí el nombre y apellido de quien representa a la empresa.';
+  if (!isValidDni(values.repDocNumber)) return 'El DNI del representante tiene 7 u 8 números.';
+  if (values.repRole.length < 3) return 'Escribí el cargo del representante, por ejemplo presidente o apoderado.';
+  return null;
+}
+
+// Back from KYC's page: read the result now instead of waiting for the webhook or the worker.
+const returned = Astro.url.searchParams.get('verificationSessionId');
+if (returned) {
+  if (returned === user.kycSessionId) {
+    try {
+      await syncIdentityCheck(user.id);
+    } catch (e) {
+      console.error(`[kyc] return from KYC: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return Astro.redirect('/app/identidad');
+}
+
+/** Sends the user to KYC's page for the document and selfie, or explains why not. */
+async function goVerify(): Promise<Response | null> {
+  try {
+    return Astro.redirect(await identityCheckUrl(user));
+  } catch (e) {
+    error = e instanceof UserError ? e.message : 'No pudimos abrir la verificación ahora. Probá de nuevo en unos minutos.';
+    return null;
+  }
+}
+
+if (!editable && Astro.request.method === 'POST' && needsIdentityCheck(user)) {
+  const form = await Astro.request.formData();
+  if (field(form, 'action') === 'verify') {
+    const go = await goVerify();
+    if (go) return go;
+  }
+}
+
+if (editable && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (field(form, 'action') === 'switch') {
+    if (isAr) {
+      setAccountType(user.id, isBusiness(user) ? 'person' : 'business');
+      audit(user.id, 'account.type_switched', user.id);
+    }
+    return Astro.redirect('/app/identidad');
+  }
+
+  values.fullName = field(form, 'fullName').replace(/\s+/g, ' ');
+  values.taxId = digitsOnly(field(form, 'taxId'));
+  if (isBusiness(user)) {
+    values.repName = field(form, 'repName').replace(/\s+/g, ' ');
+    values.repDocNumber = digitsOnly(field(form, 'repDocNumber'));
+    values.repRole = field(form, 'repRole').replace(/\s+/g, ' ');
+    error = businessProblem();
+  } else {
+    values.docNumber = digitsOnly(field(form, 'docNumber'));
+    values.birthDate = field(form, 'birthDate');
+    error = personProblem();
+  }
+
+  if (!error) {
+    try {
+      if (isBusiness(user)) {
+        submitBusinessKyc(user.id, { legalName: values.fullName, taxId: values.taxId, repName: values.repName, repDocNumber: values.repDocNumber, repRole: values.repRole });
+      } else {
+        submitKyc(user.id, { fullName: values.fullName, docNumber: values.docNumber, taxId: isAr ? values.taxId : null, birthDate: values.birthDate });
+      }
+      audit(user.id, 'kyc.submitted', user.id);
+      user = getUser(user.id)!;
+      if (needsIdentityCheck(user)) {
+        const go = await goVerify();
+        if (go) return go;
+      }
+    } catch {
+      error = isAr ? 'Ese CUIT ya está registrado en otra cuenta. Escribinos si es tuyo.' : 'Esos datos ya están registrados en otra cuenta.';
+    }
+  }
+}
+
+const business = isBusiness(user);
+const title = identityTitle(user);
+const submitted = user.kycStatus === 'pending' || user.kycStatus === 'approved';
+const checks = identityChecksEnabled();
+const verifyNow = needsIdentityCheck(user);
+const started = user.kycSessionStatus === 'In Progress' || user.kycSessionStatus === 'Resubmitted' || user.kycSessionStatus === 'Awaiting User';
+const docVerified = user.kycSessionStatus === 'Approved';
+---
+
+<AppLayout title={title} current="/app">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>{title}</h1>
+        {
+          business ? (
+            <p>
+              La ley nos pide saber qué empresa opera y quién la representa. Solo aceptamos transferencias desde cuentas de la empresa y solo le pagamos a cuentas
+              a su nombre.
+            </p>
+          ) : (
+            <p>
+              La ley nos pide saber quién opera. Usamos estos datos para validar que las transferencias salgan de una cuenta tuya y para pagarte solo a cuentas a
+              tu nombre.
+            </p>
+          )
+        }
+      </div>
+    </div>
+
+    {
+      verifyNow && (
+        <section class="ap-card ap-verify">
+          <div>
+            <h2>{business ? `Falta verificar a ${user.kycRepName ?? 'quien representa a la empresa'}` : 'Falta verificar tu identidad'}</h2>
+            <p class="muted">
+              {business
+                ? 'Quien representa a la empresa escanea su documento y se saca una selfie. Tarda unos dos minutos y se puede hacer desde el celular.'
+                : 'Escaneás tu documento y te sacás una selfie. Tarda unos dos minutos y se puede hacer desde el celular.'}
+            </p>
+          </div>
+          <form method="post">
+            <input type="hidden" name="action" value="verify" />
+            <button class="btn btn--primary" type="submit">
+              {started ? 'Seguir con la verificación' : business ? 'Verificar al representante' : 'Verificar mi identidad'}
+            </button>
+          </form>
+        </section>
+      )
+    }
+    {
+      user.kycStatus === 'pending' && !verifyNow && (
+        <Alert tone="info">
+          {checks && docVerified && business
+            ? `Verificamos a ${user.kycRepName ?? 'quien representa a la empresa'}. Ahora revisamos los datos de la empresa y te avisamos por email.`
+            : `Recibimos ${business ? 'los datos de la empresa' : 'tus datos'} y los estamos revisando. Te avisamos por email.`}
+        </Alert>
+      )
+    }
+    {user.kycStatus === 'approved' && <Alert tone="ok">{business ? 'Los datos de la empresa están verificados.' : 'Tu identidad está verificada.'} Ya podés operar.</Alert>}
+    {
+      user.kycStatus === 'rejected' && (
+        <Alert tone="error">
+          {user.kycNote ? sentenceEnd(user.kycNote) : 'No pudimos validar los datos.'} Revisá los datos y mandalos de nuevo
+          {checks ? '; después repetís la verificación con tu documento.' : '.'}
+        </Alert>
+      )
+    }
+    {error && <Alert tone="error">{error}</Alert>}
+
+    {
+      submitted && business && (
+        <section class="ap-card">
+          <dl class="ap-kv">
+            <dt>Razón social</dt>
+            <dd>{user.kycFullName}</dd>
+            <dt>CUIT</dt>
+            <dd>{formatCuit(user.kycTaxId ?? '')}</dd>
+            <dt>Representante</dt>
+            <dd>
+              {user.kycRepName} · DNI {user.kycRepDocNumber}
+            </dd>
+            <dt>Cargo</dt>
+            <dd>{user.kycRepRole}</dd>
+          </dl>
+          {user.kycStatus === 'approved' && (
+            <div class="ap-actions">
+              <a class="btn btn--primary" href="/app/comprar">
+                Comprar cripto
+              </a>
+              <a class="btn btn--secondary" href="/app/vender">
+                Vender cripto
+              </a>
+            </div>
+          )}
+        </section>
+      )
+    }
+
+    {
+      submitted && !business && (
+        <section class="ap-card">
+          <dl class="ap-kv">
+            <dt>Nombre</dt>
+            <dd>{user.kycFullName}</dd>
+            <dt>{isAr ? 'DNI' : 'CI'}</dt>
+            <dd>{user.kycDocNumber}</dd>
+            {isAr && (
+              <>
+                <dt>CUIT / CUIL</dt>
+                <dd>{formatCuit(user.kycTaxId ?? '')}</dd>
+              </>
+            )}
+            <dt>Nacimiento</dt>
+            <dd>{user.kycBirthDate}</dd>
+          </dl>
+          {user.kycStatus === 'approved' && (
+            <div class="ap-actions">
+              <a class="btn btn--primary" href="/app/comprar">
+                Comprar cripto
+              </a>
+              <a class="btn btn--secondary" href="/app/vender">
+                Vender cripto
+              </a>
+            </div>
+          )}
+        </section>
+      )
+    }
+
+    {
+      !submitted && business && (
+        <form method="post" class="ap-form ap-card">
+          <label class="field">
+            Razón social
+            <input name="fullName" autocomplete="organization" required value={values.fullName} />
+            <small>Como figura en la constancia de CUIT.</small>
+          </label>
+          <label class="field">
+            CUIT de la empresa
+            <input name="taxId" inputmode="numeric" required value={values.taxId} placeholder="30-12345678-9" />
+            <small>Las transferencias tienen que salir de cuentas con este CUIT, y los cobros van a cuentas con este CUIT.</small>
+          </label>
+          <div class="ap-row">
+            <label class="field">
+              Representante
+              <input name="repName" autocomplete="name" required value={values.repName} placeholder="Nombre y apellido" />
+            </label>
+            <label class="field">
+              DNI del representante
+              <input name="repDocNumber" inputmode="numeric" required value={values.repDocNumber} />
+            </label>
+          </div>
+          <label class="field">
+            Cargo
+            <input name="repRole" required value={values.repRole} placeholder="Presidente, socio gerente, apoderado" />
+            <small>Puede que te pidamos por email el estatuto o contrato social y el poder del representante.</small>
+          </label>
+          <button class="btn btn--primary" type="submit">
+            {checks ? 'Seguir a la verificación' : 'Enviar datos'}
+          </button>
+        </form>
+      )
+    }
+
+    {
+      !submitted && !business && (
+        <form method="post" class="ap-form ap-card">
+          <label class="field">
+            Nombre y apellido
+            <input name="fullName" autocomplete="name" required value={values.fullName} />
+            <small>Como figuran en tu documento.</small>
+          </label>
+          <div class="ap-row">
+            <label class="field">
+              {isAr ? 'DNI' : 'Cédula de identidad (CI)'}
+              <input name="docNumber" inputmode="numeric" required value={values.docNumber} />
+            </label>
+            {isAr && (
+              <label class="field">
+                CUIT o CUIL
+                <input name="taxId" inputmode="numeric" required value={values.taxId} placeholder="20-12345678-9" />
+              </label>
+            )}
+          </div>
+          <label class="field">
+            Fecha de nacimiento
+            <input name="birthDate" type="date" required value={values.birthDate} />
+          </label>
+          {checks && <p class="muted">Después escaneás tu documento y te sacás una selfie. Los datos tienen que coincidir con el documento.</p>}
+          <button class="btn btn--primary" type="submit">
+            {checks ? 'Seguir a la verificación' : 'Enviar datos'}
+          </button>
+        </form>
+      )
+    }
+
+    {
+      !submitted && isAr && (
+        <form method="post" class="ap-switch">
+          <input type="hidden" name="action" value="switch" />
+          <span class="muted">{business ? '¿Operás con tu propio CUIT o CUIL?' : '¿Operás en nombre de una empresa?'}</span>
+          <button class="ap-linkbtn" type="submit">
+            {business ? 'Pasar a cuenta personal' : 'Pasar a cuenta de empresa'}
+          </button>
+        </form>
+      )
+    }
+  </div>
+</AppLayout>

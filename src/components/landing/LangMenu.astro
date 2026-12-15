@@ -1,0 +1,31 @@
+---
+import { htmlLang, localeFlags, localeNames, locales, routes, type Locale, type PageKey } from '@/i18n/locales';
+
+interface Props {
+  lang: Locale;
+  page: PageKey;
+  label: string;
+  /** Opens upwards (in the footer). */
+  up?: boolean;
+}
+const { lang, page, label, up = false } = Astro.props;
+---
+
+<details class:list={['lang', { 'lang--up': up }]} data-lang-menu>
+  <!-- Each language by its flag and its own name, never a country code. -->
+  <summary aria-label={`${label}: ${localeNames[lang]}`}>
+    <img class="lang__flag" src={localeFlags[lang]} alt="" width="20" height="15" />
+    <span>{localeNames[lang]}</span>
+  </summary>
+  <ul class="lang__menu">
+    {
+      locales.map((l) => (
+        <li>
+          <a href={routes[page][l]} hreflang={htmlLang[l]} lang={htmlLang[l]} aria-current={l === lang ? 'true' : undefined}>
+            <span class="lang__name"><img class="lang__flag" src={localeFlags[l]} alt="" width="20" height="15" loading="lazy" />{localeNames[l]}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>

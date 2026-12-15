@@ -1,0 +1,30 @@
+---
+import { htmlLang, localeNames, locales, routes, type Locale, type PageKey } from '@/i18n/locales';
+
+interface Props {
+  lang: Locale;
+  page: PageKey;
+  label: string;
+  /** Opens upwards (in the footer). */
+  up?: boolean;
+}
+const { lang, page, label, up = false } = Astro.props;
+---
+
+<details class:list={['lang', { 'lang--up': up }]} data-lang-menu>
+  <summary aria-label={`${label}: ${localeNames[lang]}`}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9M12 3C9.4 5.6 8.1 8.6 8.1 12s1.3 6.4 3.9 9"></path></svg>
+    <span>{lang.toUpperCase()}</span>
+  </summary>
+  <ul class="lang__menu">
+    {
+      locales.map((l) => (
+        <li>
+          <a href={routes[page][l]} hreflang={htmlLang[l]} lang={htmlLang[l]} aria-current={l === lang ? 'true' : undefined}>
+            {localeNames[l]}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>

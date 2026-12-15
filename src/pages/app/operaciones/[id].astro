@@ -1,0 +1,255 @@
+---
+import QRCode from 'qrcode';
+import Alert from '@/components/app/Alert.astro';
+import CopyField from '@/components/app/CopyField.astro';
+import StatusBadge from '@/components/app/StatusBadge.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { ownerPhrase } from '@/lib/account';
+import { explorerLink, formatDate, orderSteps } from '@/lib/order-view';
+import { allow } from '@/server/auth';
+import { formatCuit, maskAccount, maskCuit } from '@/server/domain/argentina';
+import { UserError, userMessage } from '@/server/domain/errors';
+import { formatCrypto, formatFiat, toDecimal } from '@/server/domain/money';
+import { cancelOrder, claimDepositTx } from '@/server/domain/orders';
+import { env } from '@/server/env';
+import { field } from '@/server/http';
+import { depositAccount } from '@/server/integrations/fiat-rail';
+import { getUserOrder } from '@/server/repos/orders';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+let order = getUserOrder(user.id, Astro.params.id ?? '');
+if (!order) return new Response('Not found', { status: 404 });
+
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = field(form, 'action');
+  if (action === 'cancel') {
+    if (cancelOrder(order, true)) notice = 'Cancelaste la operación.';
+    else error = 'Esta operación ya no se puede cancelar.';
+  } else if (action === 'claim') {
+    if (!allow(`claim:${user.id}`, 10, 10 * 60_000)) error = 'Probaste muchas veces. Esperá unos minutos.';
+    else {
+      try {
+        await claimDepositTx(user, order.id, field(form, 'txHash'));
+        notice = 'Encontramos tu transacción.';
+      } catch (e) {
+        if (!(e instanceof UserError)) console.error('[claim] failed', e);
+        error = userMessage(e);
+      }
+    }
+  }
+  order = getUserOrder(user.id, order.id)!;
+}
+
+const fiat = formatFiat(order.fiatAmount, order.fiatCurrency);
+const asset = formatCrypto(order.assetAmount, order.assetSymbol, 8);
+const steps = orderSteps(order, { fiat, asset });
+const isDirect = order.assetChain === 'tron' && order.assetRef === env.tron.usdtContract;
+const waitingPay = order.side === 'buy' && order.status === 'awaiting_payment';
+const waitingDeposit = order.side === 'sell' && order.status === 'awaiting_deposit';
+const account = waitingPay && order.fiatCurrency === 'ARS' ? await depositAccount() : null;
+const depositQr = waitingDeposit && order.depositAddress && !order.depositAddress.startsWith('dry-run') ? await QRCode.toDataURL(order.depositAddress, { margin: 1, width: 320 }) : null;
+const minutesLeft = Math.max(0, Math.round((order.expiresAt - Date.now()) / 60_000));
+// txHash is always a Tron transaction: our send (buys) or the seller's direct deposit (sells).
+const sendLink = explorerLink('tron', order.txHash, env.tron.explorerTx);
+const destLink = order.destTxHash ? explorerLink(order.assetChain, order.destTxHash, env.tron.explorerTx) : null;
+const live = !['completed', 'expired', 'cancelled'].includes(order.status);
+---
+
+<AppLayout title={`Operación ${order.id}`} current="/app/operaciones">
+  <div class="ap-stack" data-order={order.id} data-status={order.status} data-live={live ? 'true' : 'false'}>
+    <div class="ap-head">
+      <div>
+        <p class="muted">{order.side === 'buy' ? 'Compra' : 'Venta'} · {order.id}</p>
+        <h1>{order.side === 'buy' ? `Comprás ${asset}` : `Vendés ${asset}`}</h1>
+      </div>
+      <StatusBadge order={order} />
+    </div>
+
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+    {order.status === 'review' && <Alert tone="warn">{order.note ?? 'Estamos revisando esta operación.'} Te escribimos a {user.email}.</Alert>}
+    {order.note && order.status !== 'review' && order.status !== 'completed' && <Alert tone="info">{order.note}</Alert>}
+
+    <div class="ap-split">
+      <div class="ap-stack">
+        {
+          waitingPay && order.fiatCurrency === 'ARS' && (
+            <section class="ap-card">
+              <div class="ap-card__head">
+                <h2>Transferí desde tu banco</h2>
+                <p>Vence en {minutesLeft} min</p>
+              </div>
+              <CopyField label="Monto exacto, con los centavos" value={fiat} copy={toDecimal(order.fiatAmount, 2)} />
+              {account ? (
+                <>
+                  {account.alias && <CopyField label="Alias" value={account.alias} />}
+                  {(account.cvu ?? account.cbu) && <CopyField label="CVU" value={account.cvu ?? account.cbu ?? ''} mono />}
+                  <p class="muted">Es la cuenta de cobro de Rampear, a nombre de {account.company ?? account.name}. Es la misma para todos los clientes.</p>
+                </>
+              ) : (
+                <Alert tone="warn">La cuenta para transferir no está disponible en este momento. Probá en unos minutos.</Alert>
+              )}
+              <Alert tone="info">
+                Transferí desde una cuenta {ownerPhrase(user)} (CUIT {maskCuit(user.kycTaxId ?? '')}). Usamos los centavos para reconocer tu pago: si transferís otro monto o
+                desde una cuenta con otro CUIT, la operación queda en revisión.
+              </Alert>
+            </section>
+          )
+        }
+        {
+          waitingPay && order.fiatCurrency === 'BOB' && (
+            <section class="ap-card">
+              <div class="ap-card__head">
+                <h2>Pagá con QR</h2>
+                <p>Vence en {minutesLeft} min</p>
+              </div>
+              {order.fiatQr ? <img class="ap-qr" src={`data:image/png;base64,${order.fiatQr}`} alt={`QR para pagar ${fiat}`} /> : <Alert tone="info">Estamos generando el QR.</Alert>}
+              <p>Escaneá el QR desde la app de tu banco y pagá {fiat}.</p>
+            </section>
+          )
+        }
+        {
+          waitingDeposit && (
+            <section class="ap-card">
+              <div class="ap-card__head">
+                <h2>Enviá {order.assetSymbol} por la red {isDirect ? 'Tron' : order.assetChain}</h2>
+                <p>Vence en {minutesLeft} min</p>
+              </div>
+              <CopyField label={isDirect ? 'Monto exacto, con todos los decimales' : 'Monto exacto'} value={asset} copy={order.assetAmount} />
+              <CopyField label="Dirección" value={order.depositAddress ?? ''} mono />
+              {order.depositMemo && <CopyField label="Memo (obligatorio)" value={order.depositMemo} mono />}
+              {depositQr && <img class="ap-qr" src={depositQr} alt="QR de la dirección de depósito" />}
+              {isDirect ? (
+                <Alert tone="info">Si tu exchange descuenta una comisión del monto, sumala para que llegue el monto exacto. Si llega otro monto, pegá el hash de la transacción abajo.</Alert>
+              ) : (
+                <Alert tone="info">Esta dirección es solo para esta operación. Lo que envíes se convierte a USDT y te pagamos por lo que llegue.</Alert>
+              )}
+            </section>
+          )
+        }
+        {
+          waitingDeposit && isDirect && (
+            <form method="post" class="ap-card ap-form">
+              <input type="hidden" name="action" value="claim" />
+              <h3>¿Ya enviaste y no se actualiza?</h3>
+              <label class="field">
+                Hash de la transacción (TXID)
+                <input name="txHash" autocomplete="off" spellcheck="false" required class="mono" />
+              </label>
+              <button class="btn btn--secondary" type="submit">
+                Buscar mi transacción
+              </button>
+            </form>
+          )
+        }
+
+        <section class="ap-card">
+          <h3>Detalle</h3>
+          <dl class="ap-kv">
+            <dt>{order.side === 'buy' ? 'Pagás' : 'Recibís'}</dt>
+            <dd class="num">{fiat}</dd>
+            <dt>{order.side === 'buy' ? 'Recibís' : 'Enviás'}</dt>
+            <dd class="num">{asset}{!isDirect && order.side === 'buy' && order.status !== 'completed' ? ' (estimado)' : ''}</dd>
+            <dt>Precio</dt>
+            <dd class="num">{formatFiat(order.price, order.fiatCurrency)} por USDT</dd>
+            {
+              order.side === 'buy' && (
+                <>
+                  <dt>Cuenta de destino</dt>
+                  <dd class="mono">{order.walletAddress}</dd>
+                </>
+              )
+            }
+            {
+              order.side === 'sell' && order.payoutCbu && (
+                <>
+                  <dt>Cuenta de destino</dt>
+                  <dd>
+                    {order.payoutAlias ?? maskAccount(order.payoutCbu)} · {order.payoutHolder} · CUIT {formatCuit(order.payoutTaxId ?? '')}
+                  </dd>
+                </>
+              )
+            }
+            {
+              sendLink && (
+                <>
+                  <dt>Transacción</dt>
+                  <dd>
+                    <a href={sendLink} target="_blank" rel="noopener">
+                      Ver en el explorador
+                    </a>
+                  </dd>
+                </>
+              )
+            }
+            {
+              destLink && (
+                <>
+                  <dt>Llegada</dt>
+                  <dd>
+                    <a href={destLink} target="_blank" rel="noopener">
+                      Ver en el explorador
+                    </a>
+                  </dd>
+                </>
+              )
+            }
+            <dt>Creada</dt>
+            <dd>{formatDate(order.createdAt)}</dd>
+          </dl>
+        </section>
+      </div>
+
+      <aside class="ap-stack">
+        <section class="ap-card">
+          <h3>Estado</h3>
+          <ol class="ap-steps">
+            {
+              steps.map((s) => (
+                <li class:list={{ 'is-done': s.state === 'done', 'is-now': s.state === 'now', 'is-bad': s.state === 'bad' }}>
+                  <strong>{s.title}</strong>
+                </li>
+              ))
+            }
+          </ol>
+          {live && <p class="muted">Esta página se actualiza sola.</p>}
+        </section>
+        {
+          (waitingPay || waitingDeposit) && (
+            <form method="post">
+              <input type="hidden" name="action" value="cancel" />
+              <button class="btn btn--secondary btn--block" type="submit">
+                Cancelar operación
+              </button>
+            </form>
+          )
+        }
+      </aside>
+    </div>
+  </div>
+  <script>
+    // Reload when the worker moves the order (polls every 8 s while it is still open).
+    const root = document.querySelector<HTMLElement>('[data-order]');
+    if (root?.dataset.live === 'true') {
+      const poll = async () => {
+        try {
+          const response = await fetch(`/api/orders/${root.dataset.order}`, { headers: { accept: 'application/json' } });
+          if (response.ok) {
+            const data = (await response.json()) as { status: string };
+            if (data.status !== root.dataset.status) return window.location.reload();
+          }
+        } catch {
+          /* offline for a moment: try again */
+        }
+        window.setTimeout(poll, 8000);
+      };
+      window.setTimeout(poll, 8000);
+    }
+  </script>
+</AppLayout>

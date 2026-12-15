@@ -1,0 +1,46 @@
+---
+import LangMenu from '@/components/landing/LangMenu.astro';
+import Logo from '@/components/landing/Logo.astro';
+import ThemeToggle from '@/components/landing/ThemeToggle.astro';
+import { icons } from '@/components/landing/icons';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import { defaultLocale, homeSection, routes, type Locale, type PageKey } from '@/i18n/locales';
+
+interface Props {
+  /** "night" floats over the home page's dark hero; "light" is a plain bar for inner pages. */
+  tone?: 'night' | 'light';
+  lang?: Locale;
+  page?: PageKey;
+}
+const { tone = 'night', lang = defaultLocale, page = 'home' } = Astro.props;
+const t = landingCopy[lang].nav;
+// On the home page the section links stay on the page; elsewhere they lead back to it.
+const section = (id: string) => (tone === 'night' ? `#${id}` : homeSection(lang, id));
+const links = [
+  { label: t.quote, href: section('cotizar') },
+  { label: t.how, href: section('pasos') },
+  { label: t.business, href: section('empresas') },
+  { label: t.api, href: routes.developers[lang] },
+  { label: t.faq, href: section('preguntas') },
+];
+---
+
+<header class:list={['nav', `nav--${tone}`]}>
+  <div class="wrap nav__bar">
+    <a class="skip" href="#contenido">{t.skip}</a>
+    <Logo href={routes.home[lang]} />
+    <nav class="nav__links" aria-label={t.main}>
+      {links.map((l) => <a href={l.href}>{l.label}</a>)}
+    </nav>
+    <div class="nav__actions">
+      <LangMenu lang={lang} page={page} label={t.language} />
+      {site.themeSwitch && <ThemeToggle toDark={t.toDark} toLight={t.toLight} />}
+      <a class="nav__signin" href={site.signinUrl}>{t.signin}</a>
+      <a class="btn btn--primary btn--sm" href={site.signupUrl}>
+        {t.signup}
+        <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
+      </a>
+    </div>
+  </div>
+</header>

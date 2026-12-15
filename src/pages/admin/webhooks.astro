@@ -1,0 +1,69 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate, outcomeLabel } from '@/lib/order-view';
+import { env } from '@/server/env';
+import { listWebhooks } from '@/server/repos/payments';
+
+export const prerender = false;
+
+const deliveries = listWebhooks(100);
+const pretty = (body: string) => {
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    return body;
+  }
+};
+---
+
+<AppLayout title="Webhooks" area="admin" current="/admin/webhooks" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Webhooks de PSP</h1>
+        <p>
+          URL para cargar en the payments provider's dashboard: <span class="mono">{env.APP_URL}/api/webhooks/fiat</span>. Firma HMAC
+          {env.FIAT_RAIL_WEBHOOK_SECRET ? 'configurada' : 'sin configurar (obligatoria en producción)'}.
+        </p>
+      </div>
+    </div>
+    <section class="ap-card ap-card--flush ap-scroll">
+      {
+        deliveries.length === 0 ? (
+          <p class="ap-empty">Todavía no llegó ninguno.</p>
+        ) : (
+          <table class="ap-table">
+            <thead>
+              <tr>
+                <th>Recibido</th>
+                <th>Firma</th>
+                <th>Resultado</th>
+                <th>Cuerpo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deliveries.map((d) => (
+                <tr>
+                  <td>{formatDate(d.createdAt)}</td>
+                  <td>
+                    <span class:list={['ap-badge', d.signatureOk ? 'ap-badge--ok' : 'ap-badge--bad']}>{d.signatureOk ? 'válida' : 'inválida'}</span>
+                  </td>
+                  <td>
+                    {outcomeLabel(d.outcome)}
+                    {d.detail && <div class="muted">{d.detail}</div>}
+                  </td>
+                  <td>
+                    <details class="ap-details">
+                      <summary>Ver</summary>
+                      <pre class="ap-pre">{pretty(d.body)}</pre>
+                    </details>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+  </div>
+</AppLayout>

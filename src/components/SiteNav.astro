@@ -1,0 +1,74 @@
+---
+import { navLinks, site } from '@/config/site';
+
+const [productLink, ...plainLinks] = navLinks;
+---
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip" href="#app">Ir al contenido</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>{site.name}</a>
+    <nav class="nav__links" aria-label="Principal">
+      <div class="nav__item">
+        <a class="nav__link" href={productLink.href}
+          >{productLink.label}
+          <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"
+            ><path
+              d="M3 4.5l3 3 3-3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path></svg
+          ></a
+        >
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Comprar y vender</p>
+              <a href="#retiros">Retiros en pesos<span>A tu CBU, CVU o alias</span></a>
+              <a href="#redes">Tron y otras redes<span>Dónde recibís tus USDT</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Para empezar</p>
+              <a href="#paso-1">Comprar en 3 pasos<span>De tu banco a tu billetera</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#operaciones">
+              <div class="panel rp-lit">
+                <div class="stage stage--fade-br">
+                  <div class="at-corner" style="--ax:24px;--ay:24px">
+                    <div class="ui rp-note rp-note--menu">
+                      <div class="rp-note__row"><b>Retiro a Juan Pérez</b><span class="rp-chip">Acreditado</span></div>
+                      <div class="rp-note__line"><i>✓</i><span>Titular: <b>Juan Pérez</b></span></div>
+                      <div class="rp-note__line"><i>✓</i><span><b>$ 287.500</b> enviados</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <span class="t-card">Operaciones</span>
+              <span class="t-small muted">El estado de cada envío</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      {
+        plainLinks.map((link) => (
+          <div class="nav__item">
+            <a class="nav__link" href={link.href}>
+              {link.label}
+            </a>
+          </div>
+        ))
+      }
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href={site.signinUrl}>Ingresar</a>
+      <a class="btn btn--primary" href={site.signupUrl}>{site.signupLabel}</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"
+        ><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg
+      >
+    </button>
+  </div>
+</header>

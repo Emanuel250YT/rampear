@@ -1,0 +1,38 @@
+---
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/*
+ * Under the hero: the networks a customer can receive and send on, each with its own mark
+ * (public/logos/networks, sources in its SOURCES.md). The list matches the FAQ answer; the quote
+ * form offers every network the gateway supports.
+ */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].networks;
+const networks = [
+  { name: 'Tron', logo: '/logos/networks/tron.webp' },
+  { name: 'Ethereum', logo: '/logos/networks/eth.webp' },
+  { name: 'Solana', logo: '/logos/networks/sol.svg' },
+  { name: 'Base', logo: '/logos/networks/base.webp' },
+  { name: 'Polygon', logo: '/logos/networks/pol.webp' },
+];
+---
+
+<section class="networks band" aria-label={t.label}>
+  <div class="wrap networks__inner">
+    <p class="networks__label">{t.label}</p>
+    <ul class="networks__list">
+      {
+        networks.map((n) => (
+          <li>
+            <img src={n.logo} alt="" width="28" height="28" loading="lazy" decoding="async" />
+            {n.name}
+          </li>
+        ))
+      }
+      <li class="networks__more">{t.more}</li>
+    </ul>
+  </div>
+</section>

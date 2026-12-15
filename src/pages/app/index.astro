@@ -1,0 +1,93 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import OrderList from '@/components/app/OrderList.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { isBusiness, sentence, verifyLinkText } from '@/lib/account';
+import { formatFiat } from '@/server/domain/money';
+import { arsPrices } from '@/server/domain/pricing';
+import { listOrders } from '@/server/repos/orders';
+import { getSettings } from '@/server/repos/settings';
+import { canOperate } from '@/server/repos/users';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const settings = getSettings();
+const orders = listOrders({ userId: user.id, limit: 6 });
+const currency = user.country === 'BO' ? 'BOB' : 'ARS';
+const ars = currency === 'ARS' ? await arsPrices(settings).catch(() => null) : null;
+const buyPrice = currency === 'ARS' ? (ars?.buy ?? 0) : settings.buyPriceBob;
+const sellPrice = currency === 'ARS' ? (ars?.sell ?? 0) : settings.sellPriceBob;
+const ready = canOperate(user);
+const business = isBusiness(user);
+---
+
+<AppLayout title="Inicio" current="/app">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Hola, {user.name.split(' ')[0]}</h1>
+        <p>
+          {business && user.kycFullName ? `${sentence(`Operás para ${user.kycFullName}`)} ` : ''}Comprá USDT con una transferencia o vendelos y cobrá en {business ? 'la cuenta de la empresa' : 'tu cuenta'}.
+        </p>
+      </div>
+    </div>
+
+    {
+      !ready && (
+        <Alert tone={user.kycStatus === 'rejected' ? 'error' : user.kycStatus === 'pending' ? 'info' : 'warn'}>
+          {user.kycStatus === 'pending' && `Estamos revisando ${business ? 'los datos de la empresa' : 'tu identidad'}. Te avisamos por email cuando puedas operar.`}
+          {user.kycStatus === 'none' && (
+            <>
+              Para operar falta un paso: <a href="/app/identidad">{verifyLinkText(user)}</a>.
+            </>
+          )}
+          {user.kycStatus === 'rejected' && (
+            <>
+              No pudimos validar tus datos{user.kycNote ? `: ${user.kycNote}` : '.'} <a href="/app/identidad">Revisalos y mandalos de nuevo</a>.
+            </>
+          )}
+        </Alert>
+      )
+    }
+    {settings.paused && <Alert tone="warn">Las operaciones están pausadas por unos minutos.</Alert>}
+
+    <div class="ap-grid">
+      <a class="ap-card ap-action" href="/app/comprar">
+        <div class="ap-card__head">
+          <h2>Comprar USDT</h2>
+          <span class="ap-badge ap-badge--ok">Transferencia</span>
+        </div>
+        <p class="muted">Pagás con una transferencia bancaria y recibís en tu billetera.</p>
+        <div class="ap-stat">
+          <strong>{buyPrice ? formatFiat(buyPrice, currency) : 'Sin precio'}</strong>
+          <span>por cada USDT</span>
+        </div>
+      </a>
+      <a class="ap-card ap-action" href="/app/vender">
+        <div class="ap-card__head">
+          <h2>Vender USDT</h2>
+          <span class="ap-badge ap-badge--work">{currency === 'ARS' ? 'CBU, CVU o alias' : 'Cuenta bancaria'}</span>
+        </div>
+        <p class="muted">Enviás desde tu billetera o exchange y te transferimos a {business ? 'la cuenta de la empresa' : 'tu cuenta'}.</p>
+        <div class="ap-stat">
+          <strong>{sellPrice ? formatFiat(sellPrice, currency) : 'Sin precio'}</strong>
+          <span>por cada USDT</span>
+        </div>
+      </a>
+    </div>
+
+    <section class="ap-card ap-card--flush">
+      <div class="ap-card__head" style="padding: var(--s-5) var(--s-5) 0">
+        <h2>Últimas operaciones</h2>
+        {orders.length > 0 && <a href="/app/operaciones" class="muted">Ver todas</a>}
+      </div>
+      <OrderList orders={orders} />
+    </section>
+  </div>
+</AppLayout>
+
+<style>
+  .ap-action { text-decoration: none; transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .ap-action:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+</style>

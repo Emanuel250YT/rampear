@@ -1,0 +1,64 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { allow, checkEmailCode, issueEmailCode } from '@/server/auth';
+import { field } from '@/server/http';
+import { devMailboxEnabled, lastDevMail, sendVerificationCode } from '@/server/mail';
+import { markEmailVerified } from '@/server/repos/users';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+if (user.emailVerifiedAt) return Astro.redirect('/app');
+
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (field(form, 'action') === 'resend') {
+    if (!allow(`resend:${user.id}`, 4, 60 * 60_000)) error = 'Ya te mandamos varios códigos. Esperá un rato.';
+    else {
+      await sendVerificationCode(user.email, issueEmailCode(user.id));
+      notice = 'Te mandamos un código nuevo.';
+    }
+  } else {
+    const result = checkEmailCode(user.id, field(form, 'code').replace(/\D/g, ''));
+    if (result === 'ok') {
+      markEmailVerified(user.id);
+      return Astro.redirect('/app/identidad');
+    }
+    error = result === 'wrong' ? 'El código no coincide.' : 'El código venció. Pedí uno nuevo.';
+  }
+}
+
+const devCode = lastDevMail(user.email)?.code ?? null;
+---
+
+<AppLayout title="Confirmá tu email" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Confirmá tu email</h1>
+        <p>Te mandamos un código de 6 números a <strong>{user.email}</strong>.</p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+    {devCode && <Alert tone="info">Modo desarrollo, sin servidor de email: tu código es <strong>{devCode}</strong>.</Alert>}
+    {devMailboxEnabled() && !devCode && <Alert tone="info">Modo desarrollo: pedí otro código y te lo mostramos acá.</Alert>}
+    <form method="post" class="ap-form ap-card">
+      <label class="field">Código<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+      <button class="btn btn--primary btn--block" type="submit">Confirmar email</button>
+    </form>
+    <div class="ap-actions">
+      <form method="post">
+        <input type="hidden" name="action" value="resend" />
+        <button class="btn btn--secondary btn--sm" type="submit">Mandar otro código</button>
+      </form>
+      <form method="post" action="/salir">
+        <button class="ap-linkbtn" type="submit">Usar otra cuenta</button>
+      </form>
+    </div>
+  </div>
+</AppLayout>

@@ -1,0 +1,258 @@
+---
+import Footer from '@/components/landing/Footer.astro';
+import Nav from '@/components/landing/Nav.astro';
+import LandingLayout from '@/layouts/LandingLayout.astro';
+import { site } from '@/config/site';
+
+export const prerender = true;
+
+/*
+ * Public API v1 reference, for the developers of business accounts. Everything here must match
+ * src/pages/api/v1 and src/server/public-api.ts: change both together.
+ */
+const base = new URL('/api/v1', Astro.site ?? 'http://localhost:4330').href;
+
+const toc = [
+  ['empezar', 'Para empezar'],
+  ['autenticacion', 'Autenticación'],
+  ['montos', 'Montos y errores'],
+  ['precios', 'Precios'],
+  ['monedas', 'Monedas y redes'],
+  ['cotizar', 'Cotizar'],
+  ['billeteras', 'Billeteras autorizadas'],
+  ['crear', 'Crear una orden'],
+  ['seguir', 'Seguir una orden'],
+  ['estados', 'Estados'],
+  ['limites', 'Límites'],
+] as const;
+
+const statuses = [
+  ['awaiting_payment', 'Entrada: esperamos tu transferencia en pesos.'],
+  ['paid', 'Entrada: llegó la transferencia.'],
+  ['sending', 'Entrada: estamos enviando la cripto a tu billetera.'],
+  ['swapping', 'Convirtiendo a la moneda y la red elegidas.'],
+  ['awaiting_deposit', 'Salida: esperamos tu cripto en la dirección de depósito.'],
+  ['received', 'Salida: llegó tu cripto.'],
+  ['paying', 'Salida: estamos transfiriendo los pesos.'],
+  ['payout_pending', 'Salida: la transferencia de pesos está en curso en el banco.'],
+  ['completed', 'Terminada.'],
+  ['expired', 'Venció sin que llegara el dinero.'],
+  ['cancelled', 'Cancelada.'],
+  ['review', 'Un operador la está revisando (por ejemplo, un pago desde otro CUIT).'],
+];
+
+const errors = [
+  ['400', 'invalid_request', 'Falta un dato o no es válido. El mensaje dice cuál.'],
+  ['401', 'unauthorized', 'Falta la clave, no existe o fue revocada.'],
+  ['404', 'not_found', 'No hay una orden con ese id en tu cuenta.'],
+  ['409', 'conflict', 'La orden ya no admite ese cambio, o dos pedidos usaron la misma reference a la vez.'],
+  ['429', 'rate_limited', 'Llegaste a un límite. Esperá y volvé a probar.'],
+  ['503', 'unavailable', 'No hay cotización en este momento.'],
+  ['500', 'internal', 'Algo falló de nuestro lado.'],
+];
+---
+
+<LandingLayout lang="es" page="developers" title="API de Rampear para empresas" description="Cotizá, creá órdenes de entrada y salida y seguilas desde tu sistema con la API de Rampear.">
+  <Nav tone="light" lang="es" page="developers" />
+  <main class="wrap docs" id="contenido">
+    <nav class="docs__toc" aria-label="Secciones">
+      <strong>API v1</strong>
+      {toc.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+    </nav>
+
+    <div class="docs__body">
+      <section id="empezar">
+        <h1>API para empresas</h1>
+        <p>
+          Con la API cotizás, creás órdenes de entrada (pesos a cripto) y de salida (cripto a pesos) y las seguís desde tu sistema. Es la misma rampa que usás
+          desde la web: las mismas cuentas, precios y límites.
+        </p>
+        <ul>
+          <li>La URL base es <code>{base}</code>.</li>
+          <li>Todo es JSON, en UTF-8.</li>
+          <li>Precios, monedas y cotizaciones son abiertos. Lo demás necesita una clave de una cuenta verificada.</li>
+          <li>
+            Los pesos siempre se transfieren a la cuenta de Rampear: cada orden de entrada trae su alias, CVU y titular. No se crean cuentas bancarias ni
+            virtuales a tu nombre. La cripto sale solo a billeteras que autorizaste en tu cuenta.
+          </li>
+        </ul>
+      </section>
+
+      <section id="autenticacion">
+        <h2>Autenticación</h2>
+        <p>
+          Creá una clave en <a href="/app/api">Tu cuenta &gt; API</a>. Se muestra una sola vez: guardala en tu servidor, nunca en una app o una página web. Podés
+          tener hasta 5 claves activas y revocarlas cuando quieras.
+        </p>
+        <p>Mandala en cada pedido en el encabezado <code>Authorization</code>:</p>
+        <div class="code">
+          <pre><code>curl {base}/orders \
+  -H <span class="tok-s">"Authorization: Bearer rmp_…"</span></code></pre>
+        </div>
+      </section>
+
+      <section id="montos">
+        <h2>Montos y errores</h2>
+        <p>
+          Los montos van y vuelven como texto con punto decimal y sin separador de miles: <code>"150000.50"</code>, nunca <code>"150.000,50"</code>. Los pesos
+          siempre llevan dos decimales.
+        </p>
+        <p>Cuando algo falla, la respuesta trae un código fijo y un mensaje en castellano para mostrar:</p>
+        <div class="code">
+          <pre><code>{'{'} <span class="tok-k">"error"</span>: {'{'} <span class="tok-k">"code"</span>: <span class="tok-s">"invalid_request"</span>, <span class="tok-k">"message"</span>: <span class="tok-s">"Revisá el monto: hasta 2 decimales."</span> {'}'} {'}'}</code></pre>
+        </div>
+        <table class="table">
+          <thead><tr><th>HTTP</th><th>code</th><th>Cuándo</th></tr></thead>
+          <tbody>
+            {
+              errors.map(([status, code, when]) => (
+                <tr>
+                  <td>{status}</td>
+                  <td>{code}</td>
+                  <td>{when}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section id="precios">
+        <h2>Precios</h2>
+        <p class="endpoint"><span class="method">GET</span>/prices<span class="auth-tag">Abierto</span></p>
+        <p>El precio del dólar cripto en pesos para entrar (<code>buy</code>) y para salir (<code>sell</code>), con todo incluido.</p>
+        <div class="code">
+          <pre><code>{'{'} <span class="tok-k">"currency"</span>: <span class="tok-s">"ARS"</span>, <span class="tok-k">"asset"</span>: <span class="tok-s">"USDT"</span>, <span class="tok-k">"buy"</span>: <span class="tok-s">"…"</span>, <span class="tok-k">"sell"</span>: <span class="tok-s">"…"</span>, <span class="tok-k">"updatedAt"</span>: <span class="tok-s">"2026-12-14T15:00:00.000Z"</span> {'}'}</code></pre>
+        </div>
+      </section>
+
+      <section id="monedas">
+        <h2>Monedas y redes</h2>
+        <p class="endpoint"><span class="method">GET</span>/assets<span class="auth-tag">Abierto</span></p>
+        <p>
+          Cada moneda que podés recibir o enviar, con su red y su <code>key</code>. Pasá esa <code>key</code> como <code>asset</code> al cotizar o crear una orden.
+          Sin <code>asset</code>, la orden es en USDT sobre Tron, la opción directa.
+        </p>
+      </section>
+
+      <section id="cotizar">
+        <h2>Cotizar</h2>
+        <p class="endpoint"><span class="method">GET</span>/quote<span class="auth-tag">Abierto</span></p>
+        <table class="table">
+          <thead><tr><th>Parámetro</th><th>Qué es</th></tr></thead>
+          <tbody>
+            <tr><td>side</td><td><code>buy</code> (entrada, pesos a cripto) o <code>sell</code> (salida, cripto a pesos).</td></tr>
+            <tr><td>amount</td><td>El monto, con punto decimal.</td></tr>
+            <tr>
+              <td>amountIn</td>
+              <td>
+                Qué lado fija el monto. Entrada: <code>fiat</code> (los pesos que pagás, por defecto) o <code>usdt</code> (los dólares que recibís). Salida:
+                <code>usdt</code> (lo que enviás, por defecto) o <code>fiat</code> (los pesos que cobrás). Fijar el otro lado solo funciona con la opción directa.
+              </td>
+            </tr>
+            <tr><td>asset</td><td>Una <code>key</code> de <code>/assets</code>. Opcional.</td></tr>
+          </tbody>
+        </table>
+        <div class="code">
+          <pre><code><span class="tok-k">curl</span> <span class="tok-s">"{base}/quote?side=buy&amount=100000"</span></code></pre>
+        </div>
+        <p>
+          La respuesta trae <code>fiat</code>, <code>usdt</code> (el valor en dólares), <code>price</code> y <code>asset</code>. Cuando la moneda pasa por una
+          conversión, <code>estimated</code> es <code>true</code> y el monto final se fija al crear la orden.
+        </p>
+      </section>
+
+      <section id="billeteras">
+        <h2>Billeteras autorizadas</h2>
+        <p class="endpoint"><span class="method">GET</span>/wallets<span class="auth-tag">Con clave</span></p>
+        <p>
+          Por API solo enviamos cripto a billeteras que autorizaste en <a href="/app/billeteras">Tu cuenta &gt; Billeteras</a>. Se agregan y se quitan solo desde
+          ahí, nunca por API: así una clave filtrada no puede mandar la plata a otro lado.
+        </p>
+      </section>
+
+      <section id="crear">
+        <h2>Crear una orden</h2>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders<span class="auth-tag">Con clave</span></p>
+        <h3>Entrada: pesos a cripto</h3>
+        <div class="code">
+          <pre><code>{'{'}
+  <span class="tok-k">"side"</span>: <span class="tok-s">"buy"</span>,
+  <span class="tok-k">"amount"</span>: <span class="tok-s">"1000000"</span>,
+  <span class="tok-k">"amountIn"</span>: <span class="tok-s">"fiat"</span>,
+  <span class="tok-k">"asset"</span>: <span class="tok-s">"…"</span>,
+  <span class="tok-k">"wallet"</span>: <span class="tok-s">"una billetera autorizada"</span>,
+  <span class="tok-k">"reference"</span>: <span class="tok-s">"OC-1001"</span>
+{'}'}</code></pre>
+        </div>
+        <p>
+          La respuesta trae <code>payment</code> con el alias, el CVU y el titular de la cuenta de Rampear, y el monto exacto a transferir, centavos incluidos: con esos centavos
+          identificamos tu pago. La transferencia tiene que salir de una cuenta con el CUIT de tu empresa.
+        </p>
+        <h3>Salida: cripto a pesos</h3>
+        <div class="code">
+          <pre><code>{'{'}
+  <span class="tok-k">"side"</span>: <span class="tok-s">"sell"</span>,
+  <span class="tok-k">"amount"</span>: <span class="tok-s">"500"</span>,
+  <span class="tok-k">"payout"</span>: <span class="tok-s">"tu CBU, CVU o alias"</span>,
+  <span class="tok-k">"refundAddress"</span>: <span class="tok-s">"opcional"</span>,
+  <span class="tok-k">"reference"</span>: <span class="tok-s">"PAGO-2045"</span>
+{'}'}</code></pre>
+        </div>
+        <p>
+          La respuesta trae <code>payment</code> con la red, la moneda, la dirección de depósito y el monto exacto a enviar. Los pesos van solo a cuentas con el CUIT
+          de tu empresa.
+        </p>
+        <h3>reference</h3>
+        <p>
+          Tu propio identificador, hasta 64 letras, números y <code>. _ : -</code>. Si mandás la misma <code>reference</code> otra vez, te devolvemos la orden que
+          ya creaste (200) en lugar de una nueva (201): podés reintentar sin miedo a duplicar.
+        </p>
+      </section>
+
+      <section id="seguir">
+        <h2>Seguir una orden</h2>
+        <p class="endpoint"><span class="method">GET</span>/orders<span class="auth-tag">Con clave</span></p>
+        <p>Tus órdenes, de la más nueva a la más vieja. Filtrá con <code>?status=completed</code> y <code>&limit=50</code> (hasta 100).</p>
+        <p class="endpoint"><span class="method">GET</span>/orders/{'{id}'}<span class="auth-tag">Con clave</span></p>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders/{'{id}'}/cancel<span class="auth-tag">Con clave</span></p>
+        <p>Cancela una orden mientras el dinero no haya llegado.</p>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders/{'{id}'}/deposit<span class="auth-tag">Con clave</span></p>
+        <p>
+          Si en una salida enviaste un monto distinto (algunos exchanges descuentan su comisión), mandá <code>{'{ "txHash": "…" }'}</code> de tu envío y lo
+          verificamos en la red.
+        </p>
+      </section>
+
+      <section id="estados">
+        <h2>Estados</h2>
+        <table class="table">
+          <thead><tr><th>status</th><th>Qué significa</th></tr></thead>
+          <tbody>
+            {
+              statuses.map(([code, meaning]) => (
+                <tr>
+                  <td>{code}</td>
+                  <td>{meaning}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section id="limites">
+        <h2>Límites</h2>
+        <ul>
+          <li>Endpoints abiertos: 120 pedidos por minuto por IP.</li>
+          <li>Con clave: 300 pedidos por minuto por clave.</li>
+          <li>Órdenes: 120 por hora por cuenta, además de los montos máximos de tu cuenta.</li>
+        </ul>
+        <p class="callout">
+          ¿Necesitás más? <a href={site.contactUrl}>Escribinos</a> y lo vemos para tu empresa.
+        </p>
+      </section>
+    </div>
+  </main>
+  <Footer lang="es" page="developers" />
+</LandingLayout>

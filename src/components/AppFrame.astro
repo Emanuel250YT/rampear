@@ -1,0 +1,155 @@
+---
+type Operation = {
+  initials: string;
+  tone: 1 | 2 | 3 | 4 | 5;
+  who: string;
+  what: string;
+  status: 'Pendiente' | 'Revisar' | 'Acreditada';
+  age: string;
+};
+
+// The window fragment's loop moves each "Pendiente" row to "Enviando" and then "Acreditada".
+const operations: Operation[] = [
+  { initials: 'JP', tone: 1, who: 'Juan Pérez', what: 'Venta 250 USDT · $ 287.500', status: 'Pendiente', age: '1m' },
+  { initials: 'MC', tone: 3, who: 'María Castro', what: 'Venta 80 USDT · $ 92.000', status: 'Pendiente', age: '3m' },
+  { initials: 'LG', tone: 4, who: 'Lucía Gómez', what: 'Compra 120 USDT · $ 138.000', status: 'Pendiente', age: '6m' },
+  { initials: 'RM', tone: 2, who: 'Rodrigo Molina', what: 'Compra 60 USDT · pago de otra cuenta', status: 'Revisar', age: '9m' },
+  { initials: 'SF', tone: 5, who: 'Sofía Fernández', what: 'Venta 40 USDC · $ 46.000', status: 'Acreditada', age: '22m' },
+  { initials: 'DA', tone: 3, who: 'Diego Arce', what: 'Compra 300 USDT · $ 345.000', status: 'Acreditada', age: '31m' },
+  { initials: 'VQ', tone: 1, who: 'Valeria Ruiz', what: 'Venta 150 USDT · $ 172.500', status: 'Acreditada', age: '48m' },
+  { initials: 'MB', tone: 4, who: 'Martín Benítez', what: 'Compra 75 USDC · $ 86.250', status: 'Acreditada', age: '1h' },
+  { initials: 'CR', tone: 2, who: 'Camila Rojas', what: 'Venta 500 USDT · $ 575.000', status: 'Acreditada', age: '2h' },
+  { initials: 'TS', tone: 5, who: 'Tomás Sosa', what: 'Compra 90 USDT · $ 103.500', status: 'Acreditada', age: '3h' },
+];
+
+const statusClass: Record<Operation['status'], string> = {
+  Pendiente: '',
+  Revisar: ' is-you',
+  Acreditada: ' is-done',
+};
+
+const timeline = [
+  { label: 'USDT recibidos', time: '14:29', state: 'done' },
+  { label: 'Titular verificado', time: '14:29', state: 'done' },
+  { label: 'Transferencia enviada', time: '14:30', state: 'work' },
+  { label: 'Acreditada en destino', time: 'En curso', state: 'next' },
+] as const;
+---
+
+<section class="bg-dots" id="app" aria-labelledby="app-h">
+  <div class="wrap">
+    <div class="grid grid--top">
+      <h2 id="app-h" class="span-6">Cada operación, con su estado al día</h2>
+      <div class="span-6 start-7 stack-4">
+        <p>
+          Cada compra y venta muestra el monto, el destino y en qué paso está. Si un pago llega desde una cuenta que
+          no es tuya, la operación se frena y te avisamos.
+        </p>
+        <a class="link" href="#pasos">Ver los pasos</a>
+      </div>
+    </div>
+    <div
+      class="ui app fill"
+      id="operaciones"
+      role="img"
+      aria-label="La app de Rampear: la lista de operaciones con su estado y el detalle de una venta de 250 USDT a la cuenta de Juan Pérez"
+      data-ui-pause-host
+    >
+      <div class="app__pane app__pane--list" data-ui-loop>
+        <div class="ui ui-panel ui-win" data-ui="window" data-open="Pendiente" data-work="Enviando" data-done="Acreditada">
+          <div class="ui-win__bar">
+            <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="ui-win__crumb"
+              ><span class="mark mark--ui" data-mark="arc" aria-hidden="true"></span>Rampear <i>/</i> <b>Operaciones</b></span
+            >
+            <span class="ui-spacer"></span>
+            <span class="ui-win__search" aria-hidden="true"
+              ><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg
+              ><span class="ui-win__ph">Buscar</span><span class="ui-kbd">/</span></span
+            >
+          </div>
+          <div class="ui-win__body">
+            <nav class="ui-win__side" aria-hidden="true">
+              <span class="ui-win__nav is-on"
+                ><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg
+                >En curso<em>3</em></span
+              >
+              <span class="ui-win__nav"
+                ><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 3v7M5 7.5 8 10.5l3-3M3 13h10"></path></svg>Compras<em
+                  >41</em
+                ></span
+              >
+              <span class="ui-win__nav"
+                ><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 13V6M5 8.5 8 5.5l3 3M3 3h10"></path></svg>Ventas<em
+                  >87</em
+                ></span
+              >
+              <span class="ui-win__nav"
+                ><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"></path></svg>Acreditadas</span
+              >
+              <span class="ui-win__label">Redes</span>
+              <span class="ui-win__nav"><span class="ui-win__hash">T</span>Tron</span>
+              <span class="ui-win__nav"><span class="ui-win__hash">+</span>Otras redes</span>
+            </nav>
+            <div class="ui-win__main">
+              <div class="ui-win__cols" aria-hidden="true">
+                <span>Destino</span><span>Operación</span><span>Estado</span><span>Hace</span>
+              </div>
+              <ul class="ui-win__rows">
+                {
+                  operations.map((op) => (
+                    <li class="ui-win__row" data-row>
+                      <span class="ui-avatar" data-tone={op.tone}>
+                        {op.initials}
+                      </span>
+                      <span class="ui-win__who">{op.who}</span>
+                      <span class="ui-win__sub">{op.what}</span>
+                      <span class={`ui-win__st${statusClass[op.status]}`} data-st>
+                        {op.status}
+                      </span>
+                      <span class="ui-win__age">{op.age}</span>
+                    </li>
+                  ))
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="app__pane app__pane--open">
+        <div class="ui ui-panel rp-detail">
+          <div class="rp-detail__head">
+            <div>
+              <span class="ui-meta">Operación 48213 · hoy 14:29</span>
+              <h4>Venta de 250 USDT</h4>
+            </div>
+            <span class="ui-chip">Enviando</span>
+          </div>
+          <div class="rp-detail__amount">
+            <span class="ui-meta">Recibe Juan Pérez</span>
+            <b>$ 287.500</b>
+            <span class="ui-meta">250 USDT a $ 1.150 cada uno</span>
+          </div>
+          <dl class="rp-detail__list">
+            <div><dt>Alias</dt><dd>juan.perez.ahorro</dd></div>
+            <div><dt>Titular</dt><dd>Juan Pérez <span class="rp-ok">Verificado</span></dd></div>
+            <div><dt>CUIT</dt><dd>20-•••••678-9</dd></div>
+            <div><dt>CVU</dt><dd>0000003100 ···· 8901</dd></div>
+            <div><dt>Concepto</dt><dd>Venta de USDT</dd></div>
+          </dl>
+          <ol class="rp-timeline">
+            {
+              timeline.map((step) => (
+                <li class={`is-${step.state}`}>
+                  <span class="rp-timeline__dot" />
+                  <span>{step.label}</span>
+                  <span class="ui-meta">{step.time}</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

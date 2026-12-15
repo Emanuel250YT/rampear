@@ -1,0 +1,103 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import SignedInNotice from '@/components/app/SignedInNotice.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { allow, createSession, hashPassword, issueEmailCode, passwordProblem } from '@/server/auth';
+import { env } from '@/server/env';
+import { clientIp, field } from '@/server/http';
+import { sendVerificationCode } from '@/server/mail';
+import { createUser, findUserByEmail, type AccountType, type Country } from '@/server/repos/users';
+
+export const prerender = false;
+
+// Someone already signed in sees who they are and can switch account instead of being bounced.
+const signedIn = Astro.locals.user;
+// With Cosmos accounts on, accounts are created there; the form below stays for setups without it.
+if (env.cosmosAuthEnabled && !signedIn) return Astro.redirect(`/auth/login?registro=1${Astro.url.searchParams.get('tipo') === 'empresa' ? '&tipo=empresa' : ''}`);
+
+let error: string | null = null;
+// "/registro?tipo=empresa" opens the form with the business option already chosen.
+const values = { name: '', email: '', country: 'AR' as Country, accountType: (Astro.url.searchParams.get('tipo') === 'empresa' ? 'business' : 'person') as AccountType };
+
+if (!signedIn && Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  values.name = field(form, 'name');
+  values.email = field(form, 'email').toLowerCase();
+  values.country = env.boliviaEnabled && field(form, 'country') === 'BO' ? 'BO' : 'AR';
+  values.accountType = field(form, 'accountType') === 'business' ? 'business' : 'person';
+  const password = String(form.get('password') ?? '');
+
+  if (!allow(`signup:${clientIp(Astro)}`, 8, 60 * 60_000)) error = 'Demasiados intentos. Probá de nuevo en una hora.';
+  else if (values.name.length < 2) error = 'Escribí tu nombre.';
+  else if (values.accountType === 'business' && values.country !== 'AR') error = 'Por ahora las cuentas de empresa son solo para Argentina.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) error = 'Revisá el email.';
+  else if (passwordProblem(password)) error = passwordProblem(password);
+  else if (form.get('terms') !== 'on') error = 'Para crear la cuenta tenés que aceptar los términos.';
+  else if (findUserByEmail(values.email)) error = 'Ya hay una cuenta con ese email. Ingresá o recuperá tu contraseña.';
+  else {
+    const user = createUser({
+      email: values.email,
+      name: values.name,
+      country: values.country,
+      accountType: values.accountType,
+      passwordHash: await hashPassword(password),
+      role: env.ADMIN_EMAILS.includes(values.email) ? 'admin' : 'user',
+    });
+    await sendVerificationCode(user.email, issueEmailCode(user.id));
+    createSession(Astro.cookies, user.id);
+    return Astro.redirect('/app/verificar-email');
+  }
+}
+---
+
+<AppLayout title="Crear cuenta" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Creá tu cuenta</h1>
+        <p>Comprá y vendé USDT con transferencias bancarias, como persona o como empresa.</p>
+      </div>
+    </div>
+    {signedIn && <SignedInNotice user={signedIn} />}
+    {error && <Alert tone="error">{error}</Alert>}
+    {!signedIn && (
+    <form method="post" class="ap-form ap-card">
+      <fieldset class="ap-types">
+        <legend>Tipo de cuenta</legend>
+        <div class="ap-types__opts">
+          <label class="ap-type">
+            <input type="radio" name="accountType" value="person" checked={values.accountType === 'person'} />
+            <strong>Persona</strong>
+            <span>Operás con tu CUIT o CUIL.</span>
+          </label>
+          <label class="ap-type">
+            <input type="radio" name="accountType" value="business" checked={values.accountType === 'business'} />
+            <strong>Empresa</strong>
+            <span>Operás con el CUIT de la empresa.</span>
+          </label>
+        </div>
+      </fieldset>
+      <label class="field">Tu nombre<input name="name" autocomplete="name" required value={values.name} /></label>
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required value={values.email} /></label>
+      <label class="field"
+        >Contraseña<input name="password" type="password" autocomplete="new-password" minlength="10" required />
+        <small>Al menos 10 caracteres, con letras y números.</small></label
+      >
+      {
+        env.boliviaEnabled && (
+          <label class="field">
+            País
+            <select name="country">
+              <option value="AR" selected={values.country === 'AR'}>Argentina (pesos)</option>
+              <option value="BO" selected={values.country === 'BO'}>Bolivia (bolivianos)</option>
+            </select>
+          </label>
+        )
+      }
+      <label class="ap-check"><input type="checkbox" name="terms" required /> <span>Acepto los términos y la política de privacidad de Rampear.</span></label>
+      <button class="btn btn--primary btn--block" type="submit">Crear cuenta</button>
+      <p class="muted">¿Ya tenés cuenta? <a href="/ingresar">Ingresá</a></p>
+    </form>
+    )}
+  </div>
+</AppLayout>

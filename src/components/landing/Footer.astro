@@ -1,0 +1,124 @@
+---
+import LangMenu from '@/components/landing/LangMenu.astro';
+import Logo from '@/components/landing/Logo.astro';
+import ThemeToggle from '@/components/landing/ThemeToggle.astro';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import { defaultLocale, homeSection, routes, type Locale, type PageKey } from '@/i18n/locales';
+
+/*
+ * Footer, on the night ground and in the page's own system: the logo, the line and the language menu,
+ * four columns under eyebrow labels (ramp, help, social and contact, legal), the disclaimer every ramp
+ * shows (not a bank or a wallet, crypto is not legal tender) with the operator and the
+ * consumer-complaints link Argentine rules ask of online services, then the hero's 3D logo in ASCII
+ * particles rising from the bottom edge (glyph-logo.ts). The back-to-top button, the logo's mark,
+ * stays fixed at the bottom right once the page has scrolled (chrome.ts).
+ */
+interface Props {
+  lang?: Locale;
+  page?: PageKey;
+}
+const { lang = defaultLocale, page = 'home' } = Astro.props;
+const t = landingCopy[lang].footer;
+const nav = landingCopy[lang].nav;
+const year = new Date().getFullYear();
+const operator = [site.operator.legalName, site.operator.taxId && `CUIT ${site.operator.taxId}`, site.operator.address].filter(Boolean).join(' · ');
+
+type FooterLink = { label: string; href: string; external?: boolean; email?: boolean };
+const columns: { title: string; links: FooterLink[] }[] = [
+  {
+    title: t.ramp,
+    links: [
+      { label: t.onRamp, href: homeSection(lang, 'pasos') },
+      { label: t.offRamp, href: homeSection(lang, 'pasos') },
+      { label: t.calculator, href: homeSection(lang, 'cotizar') },
+      { label: t.businessAccount, href: '/registro?tipo=empresa' },
+      { label: t.api, href: routes.developers[lang] },
+    ],
+  },
+  {
+    title: t.help,
+    links: [
+      { label: t.faq, href: homeSection(lang, 'preguntas') },
+      { label: t.signin, href: site.signinUrl },
+    ],
+  },
+  {
+    // The inbox, then every social account that has a URL in site.ts.
+    title: t.socials,
+    links: [
+      { label: site.contactEmail, href: site.contactUrl, email: true },
+      ...site.socials.filter((s) => s.href).map((s) => ({ label: s.label, href: s.href, external: true })),
+    ],
+  },
+  {
+    title: t.legal,
+    links: [
+      { label: t.terms, href: routes.terms[lang] },
+      { label: t.privacy, href: routes.privacy[lang] },
+      { label: t.aml, href: routes.aml[lang] },
+      { label: t.cookies, href: routes.cookies[lang] },
+      { label: t.risks, href: routes.risks[lang] },
+      { label: t.withdrawal, href: routes.withdrawal[lang] },
+    ],
+  },
+];
+---
+
+<footer class="footer band--night">
+  <!-- The hero's shader behind the whole footer: the drifting dot field, and the logo framed in .footer__stage. -->
+  <div class="footer__logo" aria-hidden="true" data-glyph-logo data-frame=".footer__stage" data-scale="2.1" data-y="-1.15" data-scale-sm="2.4" data-y-sm="-1.2" data-haze="0" data-dots="0.75"></div>
+  <div class="wrap">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <Logo href={routes.home[lang]} />
+        <p>{t.blurb}</p>
+        <LangMenu lang={lang} page={page} label={nav.language} up />
+        {site.themeSwitch && <ThemeToggle toDark={nav.toDark} toLight={nav.toLight} />}
+      </div>
+      {
+        columns.map((c) => (
+          <div>
+            <h2 class="eyebrow footer__label">{c.title}</h2>
+            <ul class="footer__links">
+              {c.links.map((l) => (
+                <li>
+                  <a href={l.href} target={l.external ? '_blank' : undefined} rel={l.external ? 'noopener noreferrer' : undefined}>
+                    {
+                      // An address may break before its @ in a narrow column, never mid-word.
+                      l.email ? (
+                        <Fragment>
+                          {l.label.split('@')[0]}
+                          <wbr />@{l.label.split('@')[1]}
+                        </Fragment>
+                      ) : (
+                        l.label
+                      )
+                    }
+                    {l.external && <span class="footer__ext" aria-hidden="true">↗</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="footer__legal">
+      <p>{t.disclaimer}</p>
+      <div class="footer__legal-links">
+        <span>&copy; {year} {site.name}{operator && ` · ${operator}`}</span>
+        <a href={site.consumerComplaintsUrl} rel="noopener" target="_blank">{t.consumer}</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- The hero's 3D logo in ASCII particles, rising from the bottom edge. -->
+  <!-- Room at the foot for the ASCII logo, which rises from the bottom edge. -->
+  <div class="footer__stage" aria-hidden="true"></div>
+
+  <button class="to-top" type="button" aria-label={t.topLabel} title={t.topLabel} data-top>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z"></path></svg>
+  </button>
+</footer>

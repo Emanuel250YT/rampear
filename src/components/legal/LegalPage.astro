@@ -1,0 +1,84 @@
+---
+import Footer from '@/components/landing/Footer.astro';
+import Nav from '@/components/landing/Nav.astro';
+import { site } from '@/config/site';
+import { legalDocs, legalUi } from '@/i18n/legal';
+import { legalKeys, legalUpdatedAt, type LegalKey } from '@/i18n/legal/types';
+import { numberLocale, routes, type Locale } from '@/i18n/locales';
+import LandingLayout from '@/layouts/LandingLayout.astro';
+
+/*
+ * One legal document in one language (src/pages/legal, en/legal, pt/legal). The text lives in
+ * src/i18n/legal; this frame adds the date, the operator (site.operator, when filled in) and the
+ * contact block every document points to ("at the end of this page").
+ */
+interface Props {
+  lang: Locale;
+  docKey: LegalKey;
+}
+const { lang, docKey } = Astro.props;
+const doc = legalDocs[docKey][lang];
+const ui = legalUi[lang];
+const updated = new Intl.DateTimeFormat(numberLocale[lang], { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${legalUpdatedAt}T00:00:00Z`));
+const operator = [site.operator.legalName, site.operator.taxId && `CUIT ${site.operator.taxId}`, site.operator.address].filter(Boolean).join(' · ');
+const others = legalKeys.filter((key) => key !== docKey).map((key) => ({ href: routes[key][lang], title: legalDocs[key][lang].title }));
+---
+
+<LandingLayout lang={lang} page={docKey} title={`${doc.title} · ${site.name}`} description={doc.summary}>
+  <Nav tone="light" lang={lang} page={docKey} />
+  <main class="wrap docs" id="contenido">
+    <nav class="docs__toc" aria-label={ui.onThisPage}>
+      <strong>{ui.onThisPage}</strong>
+      {doc.sections.map((section, i) => <a href={`#s${i + 1}`}>{section.heading}</a>)}
+      <a href="#contacto">{ui.contactTitle}</a>
+    </nav>
+
+    <div class="docs__body">
+      <section>
+        <h1>{doc.title}</h1>
+        <p class="legal__summary">{doc.summary}</p>
+        <p class="legal__meta">
+          <span>{ui.updated}: <time datetime={legalUpdatedAt}>{updated}</time></span>
+          {operator && <span>{ui.operator}: {operator}</span>}
+        </p>
+      </section>
+
+      {
+        doc.sections.map((section, i) => (
+          <section id={`s${i + 1}`}>
+            <h2>{section.heading}</h2>
+            <div class="legal__body">
+              {section.body.map((block) =>
+                typeof block === 'string' ? (
+                  <p>{block}</p>
+                ) : (
+                  <ul>
+                    {block.list.map((item) => (
+                      <li>{item}</li>
+                    ))}
+                  </ul>
+                ),
+              )}
+            </div>
+          </section>
+        ))
+      }
+
+      <section id="contacto">
+        <h2>{ui.contactTitle}</h2>
+        <div class="legal__contact">
+          <p>
+            {ui.contactText} <a href={site.contactUrl}>{site.contactEmail}</a>.
+          </p>
+          {operator && <p>{ui.operator}: {operator}</p>}
+        </div>
+      </section>
+
+      <section>
+        <h2>{ui.others}</h2>
+        <div class="legal__others">{others.map((o) => <a href={o.href}>{o.title}</a>)}</div>
+      </section>
+    </div>
+  </main>
+  <Footer lang={lang} page={docKey} />
+</LandingLayout>

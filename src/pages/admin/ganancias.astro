@@ -1,0 +1,159 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { maskAccount } from '@/server/domain/argentina';
+import { userMessage } from '@/server/domain/errors';
+import { formatCrypto, formatFiat } from '@/server/domain/money';
+import { settleEarnings } from '@/server/domain/settlements';
+import { env } from '@/server/env';
+import { field } from '@/server/http';
+import { getSettings } from '@/server/repos/settings';
+import { earningsBetween, listSettlements, unsettledEarnings, type SettlementStatus } from '@/server/repos/settlements';
+
+export const prerender = false;
+
+const actor = Astro.locals.user!;
+const ops = (n: number) => `${n} ${n === 1 ? 'operación' : 'operaciones'}`;
+let error: string | null = null;
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const currency = field(form, 'currency');
+  if (currency === 'USDT' || currency === 'ARS') {
+    try {
+      const s = await settleEarnings(actor.id, currency);
+      const amount = s.currency === 'USDT' ? formatCrypto(s.amount, 'USDT') : formatFiat(s.amount);
+      if (s.status === 'sent') notice = `Liquidación ${s.id}: ${amount} enviados (${ops(s.ordersCount)}).`;
+      else if (s.status === 'review') error = `La liquidación ${s.id} quedó en revisión: ${s.note ?? ''} Confirmá el envío antes de volver a liquidar.`;
+      else error = `La liquidación ${s.id} falló y las operaciones vuelven a quedar pendientes: ${s.note ?? ''}`;
+    } catch (e) {
+      error = userMessage(e);
+    }
+  }
+}
+
+// "Today" in Argentina (UTC-3 all year).
+const DAY = 86_400_000;
+const AR_OFFSET = -3 * 3_600_000;
+const startOfToday = Math.floor((Date.now() + AR_OFFSET) / DAY) * DAY - AR_OFFSET;
+
+const settings = getSettings();
+const pending = unsettledEarnings();
+const today = earningsBetween(startOfToday, startOfToday + DAY);
+const settlements = listSettlements(50);
+const STATUS: Record<SettlementStatus, [string, string]> = {
+  sending: ['Enviando', 'ap-badge--work'],
+  sent: ['Enviada', 'ap-badge--ok'],
+  failed: ['Falló', 'ap-badge--bad'],
+  review: ['En revisión', 'ap-badge--wait'],
+};
+const dry = { USDT: env.CRYPTO_SENDS !== 'live', ARS: env.FIAT_PAYOUTS !== 'live' };
+---
+
+<AppLayout title="Ganancias" area="admin" current="/admin/ganancias" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Ganancias</h1>
+        <p>Tu margen de cada operación completada. Al final del día elegís si te llega en USDT o en pesos.</p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+
+    <div class="ap-grid">
+      <section class="ap-card">
+        <div class="ap-card__head">
+          <h3>Para liquidar</h3>
+          <span class="muted">{ops(pending.orders)}</span>
+        </div>
+        <div class="ap-stat">
+          <strong>{formatFiat(pending.margin)}</strong>
+          <span>≈ {formatCrypto(pending.marginUsdt, 'USDT')} a la cotización de cada operación</span>
+        </div>
+        <form method="post" class="ap-actions">
+          <button class="btn btn--primary" name="currency" value="USDT" type="submit" disabled={!pending.orders || !settings.ownerUsdtAddress}>
+            Recibir en USDT
+          </button>
+          <button class="btn btn--secondary" name="currency" value="ARS" type="submit" disabled={!pending.orders || !settings.ownerCbu}>
+            Recibir en pesos
+          </button>
+        </form>
+        <dl class="ap-kv">
+          <dt>USDT en Tron</dt>
+          <dd>
+            {settings.ownerUsdtAddress ? <span class="mono">{settings.ownerUsdtAddress}</span> : <a href="/admin/ajustes">Cargá tu dirección</a>}
+            {dry.USDT && <span class="muted"> · simulado</span>}
+          </dd>
+          <dt>Pesos</dt>
+          <dd>
+            {settings.ownerCbu ? <span class="mono">{maskAccount(settings.ownerCbu)}</span> : <a href="/admin/ajustes">Cargá tu CBU o CVU</a>}
+            {dry.ARS && <span class="muted"> · simulado</span>}
+          </dd>
+        </dl>
+      </section>
+
+      <section class="ap-card">
+        <div class="ap-card__head">
+          <h3>Hoy</h3>
+          <span class="muted">{today.orders === 1 ? '1 operación completada' : `${today.orders} operaciones completadas`}</span>
+        </div>
+        <dl class="ap-kv">
+          <dt>Volumen</dt>
+          <dd class="num">{formatFiat(today.volume)}</dd>
+          <dt>Mesa OTC</dt>
+          <dd class="num">{formatFiat(today.feeGateway)}</dd>
+          <dt>Mesa OTC, semanal</dt>
+          <dd class="num">{formatFiat(today.feeWeekly)}</dd>
+          <dt>Tu margen</dt>
+          <dd class="num"><strong>{formatFiat(today.margin)}</strong> <span class="muted">≈ {formatCrypto(today.marginUsdt, 'USDT')}</span></dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="ap-card ap-card--flush ap-scroll">
+      <div class="ap-card__head" style="padding: var(--s-5) var(--s-5) 0">
+        <h3>Liquidaciones</h3>
+      </div>
+      {
+        settlements.length === 0 ? (
+          <p class="ap-empty">Todavía no liquidaste ganancias.</p>
+        ) : (
+          <table class="ap-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Liquidación</th>
+                <th>Monto</th>
+                <th>Operaciones</th>
+                <th>Destino</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {settlements.map((s) => (
+                <tr>
+                  <td>{formatDate(s.createdAt)}</td>
+                  <td class="mono">{s.id}</td>
+                  <td class="num">
+                    {s.currency === 'USDT' ? formatCrypto(s.amount, 'USDT') : formatFiat(s.amount)}
+                    {s.currency === 'USDT' && <div class="muted">{formatFiat(s.margin)}</div>}
+                  </td>
+                  <td>{s.ordersCount}</td>
+                  <td class="mono">{s.currency === 'ARS' ? maskAccount(s.destination) : s.destination}</td>
+                  <td>
+                    <span class:list={['ap-badge', STATUS[s.status][1]]}>{STATUS[s.status][0]}</span>
+                    {s.reference && <div class="muted mono">{s.reference}</div>}
+                    {s.note && <div class="muted">{s.note}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </section>
+  </div>
+</AppLayout>

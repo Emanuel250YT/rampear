@@ -1,0 +1,264 @@
+---
+import Footer from '@/components/landing/Footer.astro';
+import Nav from '@/components/landing/Nav.astro';
+import LandingLayout from '@/layouts/LandingLayout.astro';
+import { site } from '@/config/site';
+
+export const prerender = true;
+
+/*
+ * Public API v1 reference in English, for the developers of business accounts. It translates
+ * src/pages/desarrolladores.astro and must match src/pages/api/v1 and src/server/public-api.ts:
+ * change them together.
+ */
+const base = new URL('/api/v1', Astro.site ?? 'http://localhost:4330').href;
+
+const toc = [
+  ['empezar', 'Getting started'],
+  ['autenticacion', 'Authentication'],
+  ['montos', 'Amounts and errors'],
+  ['precios', 'Prices'],
+  ['monedas', 'Assets and networks'],
+  ['cotizar', 'Get a quote'],
+  ['billeteras', 'Authorized wallets'],
+  ['crear', 'Create an order'],
+  ['seguir', 'Track an order'],
+  ['estados', 'Statuses'],
+  ['limites', 'Limits'],
+] as const;
+
+const statuses = [
+  ['awaiting_payment', 'On-ramp: we are waiting for your peso transfer.'],
+  ['paid', 'On-ramp: your transfer arrived.'],
+  ['sending', 'On-ramp: we are sending the crypto to your wallet.'],
+  ['swapping', 'Converting to the chosen asset and network.'],
+  ['awaiting_deposit', 'Off-ramp: we are waiting for your crypto at the deposit address.'],
+  ['received', 'Off-ramp: your crypto arrived.'],
+  ['paying', 'Off-ramp: we are transferring the pesos.'],
+  ['payout_pending', 'Off-ramp: the peso transfer is in progress at the bank.'],
+  ['completed', 'Completed.'],
+  ['expired', 'Expired before the money arrived.'],
+  ['cancelled', 'Cancelled.'],
+  ['review', 'An operator is reviewing it (for example, a payment from a different CUIT).'],
+];
+
+const errors = [
+  ['400', 'invalid_request', 'A field is missing or invalid. The message says which one.'],
+  ['401', 'unauthorized', 'The key is missing, does not exist or was revoked.'],
+  ['404', 'not_found', 'There is no order with that id in your account.'],
+  ['409', 'conflict', 'The order no longer allows that change, or two requests used the same reference at the same time.'],
+  ['429', 'rate_limited', 'You hit a limit. Wait and try again.'],
+  ['503', 'unavailable', 'No quote is available right now.'],
+  ['500', 'internal', 'Something went wrong on our side.'],
+];
+---
+
+<LandingLayout
+  lang="en"
+  page="developers"
+  title="Rampear API for businesses"
+  description="Get quotes, create on-ramp and off-ramp orders and track them from your own system with the Rampear API."
+>
+  <Nav tone="light" lang="en" page="developers" />
+  <main class="wrap docs" id="contenido">
+    <nav class="docs__toc" aria-label="Sections">
+      <strong>API v1</strong>
+      {toc.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+    </nav>
+
+    <div class="docs__body">
+      <section id="empezar">
+        <h1>API for businesses</h1>
+        <p>
+          With the API you get quotes, create on-ramp orders (pesos to crypto) and off-ramp orders (crypto to pesos), and track them from your own system. It
+          is the same ramp you use on the web: the same accounts, prices and limits.
+        </p>
+        <ul>
+          <li>The base URL is <code>{base}</code>.</li>
+          <li>Everything is JSON, in UTF-8.</li>
+          <li>Prices, assets and quotes are public. Everything else needs a key from a verified account.</li>
+          <li>
+            Pesos are always transferred to Rampear's account: each on-ramp order includes its alias and CVU (the Argentine account alias and virtual account
+            number) and the account holder. No bank or virtual accounts are opened in your name. Crypto is only sent to wallets you authorized in your account.
+          </li>
+        </ul>
+      </section>
+
+      <section id="autenticacion">
+        <h2>Authentication</h2>
+        <p>
+          Create a key in <a href="/app/api">Your account &gt; API</a>. It is shown only once: store it on your server, never in an app or a web page. You can
+          have up to 5 active keys and revoke them at any time.
+        </p>
+        <p>Send it in the <code>Authorization</code> header on every request:</p>
+        <div class="code">
+          <pre><code>curl {base}/orders \
+  -H <span class="tok-s">"Authorization: Bearer rmp_…"</span></code></pre>
+        </div>
+      </section>
+
+      <section id="montos">
+        <h2>Amounts and errors</h2>
+        <p>
+          Amounts are sent and returned as strings, with a dot as the decimal separator and no thousands separator: <code>"150000.50"</code>, never
+          <code>"150.000,50"</code> (the Argentine notation). Peso amounts always have two decimals.
+        </p>
+        <p>When something fails, the response includes a fixed code and a message in Spanish, ready to display:</p>
+        <div class="code">
+          <pre><code>{'{'} <span class="tok-k">"error"</span>: {'{'} <span class="tok-k">"code"</span>: <span class="tok-s">"invalid_request"</span>, <span class="tok-k">"message"</span>: <span class="tok-s">"Revisá el monto: hasta 2 decimales."</span> {'}'} {'}'}</code></pre>
+        </div>
+        <table class="table">
+          <thead><tr><th>HTTP</th><th>code</th><th>When</th></tr></thead>
+          <tbody>
+            {
+              errors.map(([status, code, when]) => (
+                <tr>
+                  <td>{status}</td>
+                  <td>{code}</td>
+                  <td>{when}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section id="precios">
+        <h2>Prices</h2>
+        <p class="endpoint"><span class="method">GET</span>/prices<span class="auth-tag">Public</span></p>
+        <p>The all-in price of the crypto dollar (USDT) in pesos, for the on-ramp (<code>buy</code>) and the off-ramp (<code>sell</code>).</p>
+        <div class="code">
+          <pre><code>{'{'} <span class="tok-k">"currency"</span>: <span class="tok-s">"ARS"</span>, <span class="tok-k">"asset"</span>: <span class="tok-s">"USDT"</span>, <span class="tok-k">"buy"</span>: <span class="tok-s">"…"</span>, <span class="tok-k">"sell"</span>: <span class="tok-s">"…"</span>, <span class="tok-k">"updatedAt"</span>: <span class="tok-s">"2026-12-14T15:00:00.000Z"</span> {'}'}</code></pre>
+        </div>
+      </section>
+
+      <section id="monedas">
+        <h2>Assets and networks</h2>
+        <p class="endpoint"><span class="method">GET</span>/assets<span class="auth-tag">Public</span></p>
+        <p>
+          Every asset you can receive or send, with its network and its <code>key</code>. Pass that <code>key</code> as <code>asset</code> when you get a quote
+          or create an order. Without <code>asset</code>, the order is in USDT on Tron, the direct option.
+        </p>
+      </section>
+
+      <section id="cotizar">
+        <h2>Get a quote</h2>
+        <p class="endpoint"><span class="method">GET</span>/quote<span class="auth-tag">Public</span></p>
+        <table class="table">
+          <thead><tr><th>Parameter</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td>side</td><td><code>buy</code> (on-ramp, pesos to crypto) or <code>sell</code> (off-ramp, crypto to pesos).</td></tr>
+            <tr><td>amount</td><td>The amount, with a dot as the decimal separator.</td></tr>
+            <tr>
+              <td>amountIn</td>
+              <td>
+                Which side the amount fixes. On-ramp: <code>fiat</code> (the pesos you pay, the default) or <code>usdt</code> (the dollars you receive). Off-ramp:
+                <code>usdt</code> (what you send, the default) or <code>fiat</code> (the pesos you get paid). Fixing the other side only works with the direct option.
+              </td>
+            </tr>
+            <tr><td>asset</td><td>A <code>key</code> from <code>/assets</code>. Optional.</td></tr>
+          </tbody>
+        </table>
+        <div class="code">
+          <pre><code><span class="tok-k">curl</span> <span class="tok-s">"{base}/quote?side=buy&amount=100000"</span></code></pre>
+        </div>
+        <p>
+          The response includes <code>fiat</code>, <code>usdt</code> (the value in dollars), <code>price</code> and <code>asset</code>. When the asset goes
+          through a conversion, <code>estimated</code> is <code>true</code> and the final amount is set when you create the order.
+        </p>
+      </section>
+
+      <section id="billeteras">
+        <h2>Authorized wallets</h2>
+        <p class="endpoint"><span class="method">GET</span>/wallets<span class="auth-tag">Key required</span></p>
+        <p>
+          Through the API we only send crypto to wallets you authorized in <a href="/app/billeteras">Your account &gt; Wallets</a>. They can only be added and
+          removed there, never through the API: that way a leaked key cannot send the money anywhere else.
+        </p>
+      </section>
+
+      <section id="crear">
+        <h2>Create an order</h2>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders<span class="auth-tag">Key required</span></p>
+        <h3>On-ramp: pesos to crypto</h3>
+        <div class="code">
+          <pre><code>{'{'}
+  <span class="tok-k">"side"</span>: <span class="tok-s">"buy"</span>,
+  <span class="tok-k">"amount"</span>: <span class="tok-s">"1000000"</span>,
+  <span class="tok-k">"amountIn"</span>: <span class="tok-s">"fiat"</span>,
+  <span class="tok-k">"asset"</span>: <span class="tok-s">"…"</span>,
+  <span class="tok-k">"wallet"</span>: <span class="tok-s">"an authorized wallet"</span>,
+  <span class="tok-k">"reference"</span>: <span class="tok-s">"OC-1001"</span>
+{'}'}</code></pre>
+        </div>
+        <p>
+          The response includes <code>payment</code> with the alias, CVU and account holder of Rampear's account, and the exact amount to transfer, cents
+          included: we use those cents to identify your payment. The transfer must come from an account under your company's CUIT (Argentine tax ID).
+        </p>
+        <h3>Off-ramp: crypto to pesos</h3>
+        <div class="code">
+          <pre><code>{'{'}
+  <span class="tok-k">"side"</span>: <span class="tok-s">"sell"</span>,
+  <span class="tok-k">"amount"</span>: <span class="tok-s">"500"</span>,
+  <span class="tok-k">"payout"</span>: <span class="tok-s">"your CBU, CVU or alias"</span>,
+  <span class="tok-k">"refundAddress"</span>: <span class="tok-s">"optional"</span>,
+  <span class="tok-k">"reference"</span>: <span class="tok-s">"PAGO-2045"</span>
+{'}'}</code></pre>
+        </div>
+        <p>
+          The response includes <code>payment</code> with the network, the asset, the deposit address and the exact amount to send. Pesos are only paid to
+          accounts under your company's CUIT. In <code>payout</code>, pass a CBU (Argentine bank account number), a CVU or an alias.
+        </p>
+        <h3>reference</h3>
+        <p>
+          Your own identifier: up to 64 letters, numbers and <code>. _ : -</code>. If you send the same <code>reference</code> again, we return the order you
+          already created (200) instead of a new one (201): you can retry without creating duplicates.
+        </p>
+      </section>
+
+      <section id="seguir">
+        <h2>Track an order</h2>
+        <p class="endpoint"><span class="method">GET</span>/orders<span class="auth-tag">Key required</span></p>
+        <p>Your orders, newest first. Filter with <code>?status=completed</code> and <code>&limit=50</code> (up to 100).</p>
+        <p class="endpoint"><span class="method">GET</span>/orders/{'{id}'}<span class="auth-tag">Key required</span></p>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders/{'{id}'}/cancel<span class="auth-tag">Key required</span></p>
+        <p>Cancels an order as long as the money has not arrived.</p>
+        <p class="endpoint"><span class="method method--post">POST</span>/orders/{'{id}'}/deposit<span class="auth-tag">Key required</span></p>
+        <p>
+          If you sent a different amount on an off-ramp order (some exchanges deduct their fee), send <code>{'{ "txHash": "…" }'}</code> of your transfer and we
+          verify it on the network.
+        </p>
+      </section>
+
+      <section id="estados">
+        <h2>Statuses</h2>
+        <table class="table">
+          <thead><tr><th>status</th><th>Meaning</th></tr></thead>
+          <tbody>
+            {
+              statuses.map(([code, meaning]) => (
+                <tr>
+                  <td>{code}</td>
+                  <td>{meaning}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section id="limites">
+        <h2>Limits</h2>
+        <ul>
+          <li>Public endpoints: 120 requests per minute per IP.</li>
+          <li>With a key: 300 requests per minute per key.</li>
+          <li>Orders: 120 per hour per account, on top of your account's maximum amounts.</li>
+        </ul>
+        <p class="callout">
+          Need more? <a href={site.contactUrl}>Write to us</a> and we will look into it for your company.
+        </p>
+      </section>
+    </div>
+  </main>
+  <Footer lang="en" page="developers" />
+</LandingLayout>

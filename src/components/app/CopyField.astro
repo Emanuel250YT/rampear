@@ -1,0 +1,18 @@
+---
+interface Props {
+  label: string;
+  value: string;
+  /** What the copy button puts on the clipboard, when it differs from what is shown. */
+  copy?: string;
+  mono?: boolean;
+}
+const { label, value, copy, mono = false } = Astro.props;
+---
+
+<div class="ap-copy">
+  <span class="ap-copy__label">{label}</span>
+  <div class="ap-copy__row">
+    <span class:list={['ap-copy__value', { mono }]}>{value}</span>
+    <button type="button" class="btn btn--secondary btn--sm" data-copy={copy ?? value}>Copiar</button>
+  </div>
+</div>

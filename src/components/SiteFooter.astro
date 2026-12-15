@@ -1,0 +1,58 @@
+---
+import { site } from '@/config/site';
+import ArrowIcon from '@/components/ArrowIcon.astro';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Comprá y vendé cripto desde tu banco</h2>
+        <p class="t-small muted">Pesos por transferencia, USDT en Tron o en otra red.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href={site.signupUrl}>{site.signupLabel}<ArrowIcon /></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="footer__mark" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>{site.name}</a>
+          <p class="footer__lede">Compra y venta de USDT con pesos argentinos.</p>
+        </div>
+        <div class="span-2 footer__col">
+          <h4>Producto</h4>
+          <ul>
+            <li><a href="#operaciones">Operaciones</a></li>
+            <li><a href={site.signinUrl}>Ingresar</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h4>Cuentas</h4>
+          <ul>
+            <li><a href="#retiros">Retiros en pesos</a></li>
+            <li><a href="#redes">Tron y otras redes</a></li>
+            <li><a href="/registro?tipo=empresa">Cuenta de empresa</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h4>Pasos</h4>
+          <ul>
+            <li><a href="#paso-1">Comprar en 3 pasos</a></li>
+          </ul>
+        </div>
+        <div class="span-2 footer__col">
+          <h4>Ayuda</h4>
+          <ul>
+            <li><a href="#preguntas">Preguntas</a></li>
+            <li><a href={site.contactUrl}>Contacto</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; {year} {site.name}</span>
+        <div class="socials"></div>
+      </div>
+    </div>
+  </div>
+</footer>

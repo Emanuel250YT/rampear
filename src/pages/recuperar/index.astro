@@ -1,0 +1,63 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { allow, issueResetToken } from '@/server/auth';
+import { env } from '@/server/env';
+import { clientIp, field } from '@/server/http';
+import { lastDevMail, sendPasswordReset } from '@/server/mail';
+import { findUserByEmail } from '@/server/repos/users';
+
+export const prerender = false;
+
+// With Cosmos accounts on, passwords are recovered on the Cosmos sign-in page.
+if (env.cosmosAuthEnabled) return Astro.redirect('/auth/login');
+
+let sent = false;
+let error: string | null = null;
+let devLink: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const email = field(form, 'email').toLowerCase();
+  if (!allow(`reset:${clientIp(Astro)}`, 6, 60 * 60_000) || !allow(`reset:${email}`, 3, 60 * 60_000)) {
+    error = 'Demasiados pedidos. Probá de nuevo en una hora.';
+  } else {
+    const user = findUserByEmail(email);
+    if (user) await sendPasswordReset(user.email, `${env.APP_URL}/recuperar/${issueResetToken(user.id)}`);
+    // The same answer either way, so the page cannot be used to test which emails have accounts.
+    sent = true;
+    devLink = user ? (lastDevMail(user.email)?.link ?? null) : null;
+  }
+}
+---
+
+<AppLayout title="Recuperar contraseña" area="auth">
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Recuperá tu contraseña</h1>
+        <p>Te mandamos un link para elegir una nueva.</p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {
+      sent ? (
+        <>
+          <Alert tone="ok">Si hay una cuenta con ese email, te llega un link en unos minutos.</Alert>
+          {devLink && <Alert tone="info">Modo desarrollo, sin servidor de email: <a href={devLink}>abrí este link para elegir la contraseña nueva</a>.</Alert>}
+        </>
+      ) : (
+        <form method="post" class="ap-form ap-card">
+          <label class="field">
+            Email
+            <input name="email" type="email" autocomplete="email" required />
+          </label>
+          <button class="btn btn--primary btn--block" type="submit">Mandar link</button>
+          <p class="muted">
+            <a href="/ingresar">Volver a ingresar</a>
+          </p>
+        </form>
+      )
+    }
+  </div>
+</AppLayout>

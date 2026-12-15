@@ -1,0 +1,67 @@
+---
+// Self-hosted fonts (bundled by Astro): no request to a font CDN, so visitors' IPs stay with us.
+// Geist Pixel sets the whole page; Geist Mono only code and the ASCII canvases, which need fixed cells.
+import '@fontsource/geist-pixel';
+import '@fontsource-variable/geist-mono';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import { defaultLocale, htmlLang, locales, ogLocale, routes, type Locale, type PageKey } from '@/i18n/locales';
+
+interface Props {
+  lang?: Locale;
+  /** The page in the routes table: drives the hreflang alternates and the language menu. */
+  page?: PageKey;
+  title?: string;
+  description?: string;
+}
+const { lang = defaultLocale, page = 'home' } = Astro.props;
+const t = landingCopy[lang];
+const title = Astro.props.title ?? t.meta.title;
+const description = Astro.props.description ?? t.meta.description;
+const siteUrl = Astro.site ?? new URL('http://localhost:4330');
+const href = (l: Locale) => new URL(routes[page][l], siteUrl).href;
+---
+
+<!doctype html>
+<html lang={htmlLang[lang]} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#030504" />
+    <!--
+      The landing is dark only. With the theme switch flagged back on (site.themeSwitch), the theme
+      is set before the first paint: a saved choice, else the system's, on a key shared with the app.
+    -->
+    {site.themeSwitch && <script is:inline>
+      (() => {
+        let theme = 'light';
+        try {
+          const saved = localStorage.getItem('rampear-theme');
+          theme = saved === 'light' || saved === 'dark' ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        } catch {}
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={href(lang)} />
+    {locales.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={href(l)} />)}
+    <link rel="alternate" hreflang="x-default" href={href(defaultLocale)} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={href(lang)} />
+    <meta property="og:locale" content={ogLocale[lang]} />
+    {locales.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={ogLocale[l]} />)}
+    <link rel="stylesheet" href="/styles/landing.css" />
+    <link rel="stylesheet" href="/styles/transitions.css" />
+  </head>
+  <body>
+    <slot />
+    <script>
+      import '@/scripts/chrome';
+    </script>
+  </body>
+</html>

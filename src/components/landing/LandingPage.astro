@@ -1,0 +1,44 @@
+---
+import Business from '@/components/landing/Business.astro';
+import Close from '@/components/landing/Close.astro';
+import Faq from '@/components/landing/Faq.astro';
+import Footer from '@/components/landing/Footer.astro';
+import Hero from '@/components/landing/Hero.astro';
+import Nav from '@/components/landing/Nav.astro';
+import Networks from '@/components/landing/Networks.astro';
+import Quote from '@/components/landing/Quote.astro';
+import Ramp from '@/components/landing/Ramp.astro';
+import Steps from '@/components/landing/Steps.astro';
+import Why from '@/components/landing/Why.astro';
+import { landingCopy } from '@/i18n/landing';
+import { numberLocale, type Locale } from '@/i18n/locales';
+import LandingLayout from '@/layouts/LandingLayout.astro';
+
+/* The home page in one language; src/pages/index.astro, en/index.astro and pt/index.astro render it. */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+// The browser script reads its words and number format from here.
+const calc = { ...landingCopy[lang].calc, locale: numberLocale[lang], decimal: lang === 'en' ? '.' : ',' };
+---
+
+<LandingLayout lang={lang} page="home">
+  <Nav lang={lang} page="home" />
+  <main>
+    <Hero lang={lang} />
+    <Networks lang={lang} />
+    <Ramp lang={lang} />
+    <Quote lang={lang} />
+    <Steps lang={lang} />
+    <Why lang={lang} />
+    <Business lang={lang} />
+    <Faq lang={lang} />
+    <Close lang={lang} />
+  </main>
+  <Footer lang={lang} page="home" />
+  <script type="application/json" id="landing-copy" set:html={JSON.stringify(calc)} />
+  <script>
+    import '@/scripts/landing';
+  </script>
+</LandingLayout>

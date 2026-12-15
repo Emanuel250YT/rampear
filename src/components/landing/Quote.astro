@@ -1,0 +1,58 @@
+---
+import { icons } from '@/components/landing/icons';
+import { site } from '@/config/site';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/*
+ * The calculator: live quotes from /api/v1/quote (landing.ts), fixing pesos or dollars on either
+ * side. landing.ts finds its parts by their data-* attributes, so those stay as they are.
+ */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].quote;
+const c = landingCopy[lang].calc;
+---
+
+<section class="section band" id="cotizar">
+  <div class="wrap quote">
+    <div class="quote__copy">
+      <span class="eyebrow">{t.eyebrow}</span>
+      <h2 class="h2">{t.heading[0]}<em>{t.heading[1]}</em>{t.heading[2]}</h2>
+      <p class="head__lead">{t.lead}</p>
+      <ul class="checks">
+        {t.facts.map((fact) => <li><span class="checks__icon"><Fragment set:html={icons.check} /></span>{fact}</li>)}
+      </ul>
+    </div>
+
+    <form class="calc" data-calc onsubmit="return false">
+      <div class="tabs" role="tablist" aria-label={t.tabsLabel}>
+        <button type="button" role="tab" aria-selected="true" data-side="buy">{t.tabBuy}</button>
+        <button type="button" role="tab" aria-selected="false" data-side="sell">{t.tabSell}</button>
+      </div>
+      <div class="calc__field">
+        <div class="calc__label">
+          <label for="calc-amount" data-calc-label>{c.buy.fiat[0]}</label>
+          <span class="unit" role="group" aria-label={t.unitLabel}>
+            <button type="button" aria-pressed="true" data-unit="fiat">{t.unitFiat}</button>
+            <button type="button" aria-pressed="false" data-unit="usdt">{t.unitUsd}</button>
+          </span>
+        </div>
+        <div class="calc__input">
+          <input id="calc-amount" inputmode="decimal" autocomplete="off" value={c.defaultFiat} data-calc-amount />
+          <span class="calc__unit mono" data-calc-unit>ARS</span>
+        </div>
+      </div>
+      <div class="calc__result" data-calc-result aria-live="polite">
+        <span data-calc-result-label>{c.buy.fiat[1]}</span>
+        <strong class="mono" data-calc-result-value>—</strong>
+        <small data-calc-result-meta>{c.quoting}</small>
+      </div>
+      <a class="btn btn--primary btn--block" href={site.signupUrl}>
+        {t.cta}
+        <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
+      </a>
+    </form>
+  </div>
+</section>

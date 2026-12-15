@@ -1,0 +1,253 @@
+---
+import Alert from '@/components/app/Alert.astro';
+import AppLayout from '@/layouts/AppLayout.astro';
+import { formatDate } from '@/lib/order-view';
+import { digitsOnly, isValidCbu, isValidCuit } from '@/server/domain/argentina';
+import { fiatForUsdt, formatCrypto, formatFiat, parseAmount, toDecimal, usdtForFiat, USDT_DECIMALS } from '@/server/domain/money';
+import { arsPrices, breakdown, deductions, type ArsPrices } from '@/server/domain/pricing';
+import { env } from '@/server/env';
+import { field } from '@/server/http';
+import { isTronAddress } from '@/server/integrations/tron';
+import { audit } from '@/server/repos/payments';
+import { getSettings, MIN_MARGIN_BPS, saveSettings, type Settings } from '@/server/repos/settings';
+
+export const prerender = false;
+
+const actor = Astro.locals.user!;
+let settings = getSettings();
+let error: string | null = null;
+let notice: string | null = null;
+
+const FIAT_FIELDS = ['buyPriceBob', 'sellPriceBob', 'minOrderArs', 'maxOrderArs', 'dailyLimitArs', 'maxOrderArsBusiness', 'dailyLimitArsBusiness'] as const;
+const USDT_FIELDS = ['minOrderUsdt', 'maxOrderUsdt', 'maxOrderUsdtBusiness'] as const;
+const INT_FIELDS = ['buyExpiryMinutes', 'sellExpiryMinutes'] as const;
+// Percentages typed as "3" or "0,5" are stored as basis points (300, 50).
+const BPS_FIELDS = [
+  ['feeInBps', 'la comisión de entrada de la mesa OTC'],
+  ['feeOutBps', 'la comisión de salida de la mesa OTC'],
+  ['feeWeeklyBps', 'la comisión semanal de la mesa OTC'],
+  ['marginBps', 'tu margen'],
+] as const;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const next: Settings = { ...settings, paused: form.get('paused') === 'on' };
+  for (const key of FIAT_FIELDS) {
+    const raw = field(form, key);
+    const value = raw === '' ? 0 : parseAmount(raw, 2);
+    if (value === null) error = `Revisá el valor de ${key}.`;
+    else next[key] = value;
+  }
+  for (const key of USDT_FIELDS) {
+    const value = parseAmount(field(form, key), USDT_DECIMALS);
+    if (value === null) error = `Revisá el valor de ${key}.`;
+    else next[key] = value;
+  }
+  for (const [key, label] of BPS_FIELDS) {
+    const raw = field(form, key).replace('%', '');
+    const value = raw === '' ? 0 : parseAmount(raw, 2);
+    if (value === null || value > 3000) error = `Revisá ${label}: un porcentaje entre 0 y 30.`;
+    else next[key] = value;
+  }
+  for (const key of INT_FIELDS) next[key] = Math.round(Number(field(form, key)) || settings[key]);
+  next.ownerUsdtAddress = field(form, 'ownerUsdtAddress');
+  next.ownerCbu = digitsOnly(field(form, 'ownerCbu'));
+  next.ownerName = field(form, 'ownerName').replace(/\s+/g, ' ');
+  next.ownerCuit = digitsOnly(field(form, 'ownerCuit'));
+
+  if (!error && next.marginBps < MIN_MARGIN_BPS) error = `Tu margen no puede ser menor a ${MIN_MARGIN_BPS / 100}% por operación.`;
+  if (!error && (deductions(next, 'buy').total >= 5000 || deductions(next, 'sell').total >= 5000)) error = 'Las comisiones y el margen suman la mitad de la operación o más. Revisalos.';
+  if (!error && next.sellPriceBob && next.buyPriceBob && next.sellPriceBob >= next.buyPriceBob) error = 'En bolivianos, el precio de venta tiene que ser menor que el de compra.';
+  if (!error && (next.minOrderArs > next.maxOrderArs || next.minOrderArs > next.maxOrderArsBusiness)) error = 'El mínimo no puede superar al máximo.';
+  if (!error && (next.minOrderUsdt > next.maxOrderUsdt || next.minOrderUsdt > next.maxOrderUsdtBusiness)) error = 'El mínimo de venta no puede superar al máximo.';
+  if (!error && next.ownerUsdtAddress && !isTronAddress(next.ownerUsdtAddress)) error = 'Esa no es una dirección de Tron.';
+  if (!error && next.ownerCbu && !isValidCbu(next.ownerCbu)) error = 'Ese CBU o CVU no es válido. Son 22 números.';
+  if (!error && next.ownerCuit && !isValidCuit(next.ownerCuit)) error = 'Ese CUIT no es válido.';
+  if (!error) {
+    if (next.buyPriceBob !== settings.buyPriceBob || next.sellPriceBob !== settings.sellPriceBob) next.pricesUpdatedAt = Date.now();
+    try {
+      settings = saveSettings(next);
+      audit(actor.id, 'settings.update', null, settings);
+      notice = 'Ajustes guardados.';
+    } catch {
+      error = 'Algún valor está fuera de rango.';
+    }
+  }
+}
+
+const fiat = (minor: number) => (minor ? toDecimal(minor, 2) : '');
+const pct = (bps: number) => toDecimal(bps, 2).replace(/\.?0+$/, '').replace('.', ',');
+const prices: ArsPrices | null = await arsPrices(settings).catch(() => null);
+const buyD = deductions(settings, 'buy');
+const sellD = deductions(settings, 'sell');
+
+// Worked examples on the live rate, so the split can be checked by hand.
+const EXAMPLE_ARS = 100_000_00;
+const EXAMPLE_USDT = 100_000_000;
+const buyUsdt = prices ? usdtForFiat(EXAMPLE_ARS, prices.buy) : 0;
+const buySplit = prices ? breakdown('buy', settings, prices.market.rate, EXAMPLE_ARS, buyUsdt) : null;
+const sellArs = prices ? fiatForUsdt(EXAMPLE_USDT, prices.sell) : 0;
+const sellSplit = prices ? breakdown('sell', settings, prices.market.rate, sellArs, EXAMPLE_USDT) : null;
+---
+
+<AppLayout title="Ajustes" area="admin" current="/admin/ajustes" wide>
+  <div class="ap-stack">
+    <div class="ap-head">
+      <div>
+        <h1>Ajustes</h1>
+        <p>
+          Los precios en pesos salen solos de la cotización real del USDT, menos las comisiones de la mesa OTC y tu margen. Todo se descuenta del total
+          de cada operación.
+        </p>
+      </div>
+    </div>
+    {error && <Alert tone="error">{error}</Alert>}
+    {notice && <Alert tone="ok">{notice}</Alert>}
+    {!prices && <Alert tone="error">No hay cotización de mercado ahora: las operaciones en pesos no se pueden cotizar hasta que vuelva.</Alert>}
+
+    {
+      prices && buySplit && sellSplit && (
+        <section class="ap-card" style="max-width: 760px">
+          <h3>Precios ahora</h3>
+          <dl class="ap-kv">
+            <dt>Cotización real</dt>
+            <dd class="num">
+              {formatFiat(prices.market.rate)} por USDT{' '}
+              <span class="muted">
+                (mediana de {prices.market.sources} exchanges · compra {formatFiat(prices.market.ask)} · venta {formatFiat(prices.market.bid)} · {formatDate(prices.market.fetchedAt)})
+              </span>
+            </dd>
+            <dt>Compra</dt>
+            <dd class="num">
+              {formatFiat(prices.buy)} por USDT <span class="muted">(se descuenta {pct(buyD.total)}%)</span>
+            </dd>
+            <dt>Venta</dt>
+            <dd class="num">
+              {formatFiat(prices.sell)} por USDT <span class="muted">(se descuenta {pct(sellD.total)}%)</span>
+            </dd>
+          </dl>
+          <div class="ap-row">
+            <div class="ap-example">
+              <strong>Un cliente compra con {formatFiat(EXAMPLE_ARS)}</strong>
+              <dl class="ap-kv">
+                <dt>Recibe</dt>
+                <dd class="num">{formatCrypto(buyUsdt, 'USDT')}</dd>
+                <dt>Mesa OTC, entrada {pct(buyD.gateway)}%</dt>
+                <dd class="num">{formatFiat(buySplit.feeGateway)}</dd>
+                <dt>Mesa OTC, semanal {pct(buyD.weekly)}%</dt>
+                <dd class="num">{formatFiat(buySplit.feeWeekly)}</dd>
+                <dt>Tu margen</dt>
+                <dd class="num">
+                  <strong>{formatFiat(buySplit.margin)}</strong> <span class="muted">≈ {formatCrypto(buySplit.marginUsdt, 'USDT')}</span>
+                </dd>
+              </dl>
+            </div>
+            <div class="ap-example">
+              <strong>Un cliente vende 100 USDT</strong>
+              <dl class="ap-kv">
+                <dt>Recibe</dt>
+                <dd class="num">{formatFiat(sellArs)}</dd>
+                <dt>Mesa OTC, salida {pct(sellD.gateway)}%</dt>
+                <dd class="num">{formatFiat(sellSplit.feeGateway)}</dd>
+                <dt>Mesa OTC, semanal {pct(sellD.weekly)}%</dt>
+                <dd class="num">{formatFiat(sellSplit.feeWeekly)}</dd>
+                <dt>Tu margen</dt>
+                <dd class="num">
+                  <strong>{formatFiat(sellSplit.margin)}</strong> <span class="muted">≈ {formatCrypto(sellSplit.marginUsdt, 'USDT')}</span>
+                </dd>
+              </dl>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <form method="post" class="ap-form" style="max-width: 760px">
+      <section class="ap-card">
+        <h3>Comisiones y margen (%)</h3>
+        <div class="ap-row">
+          <label class="field">Mesa OTC, entrada (compras)<input name="feeInBps" inputmode="decimal" value={pct(settings.feeInBps)} /></label>
+          <label class="field">Mesa OTC, salida (ventas)<input name="feeOutBps" inputmode="decimal" value={pct(settings.feeOutBps)} /></label>
+        </div>
+        <div class="ap-row">
+          <label class="field">Mesa OTC, semanal<input name="feeWeeklyBps" inputmode="decimal" value={pct(settings.feeWeeklyBps)} /><small>Se descuenta en cada operación.</small></label>
+          <label class="field">Tu margen por operación<input name="marginBps" inputmode="decimal" value={pct(settings.marginBps)} /><small>Mínimo {MIN_MARGIN_BPS / 100}%.</small></label>
+        </div>
+      </section>
+      <section class="ap-card">
+        <h3>Dónde recibís tus ganancias</h3>
+        <label class="field">Dirección USDT en Tron<input name="ownerUsdtAddress" autocomplete="off" spellcheck="false" value={settings.ownerUsdtAddress} placeholder="T…" /></label>
+        <div class="ap-row">
+          <label class="field">CBU o CVU para pesos<input name="ownerCbu" inputmode="numeric" value={settings.ownerCbu} /></label>
+          <label class="field">CUIT del titular<input name="ownerCuit" inputmode="numeric" value={settings.ownerCuit} /></label>
+        </div>
+        <label class="field">Titular de la cuenta<input name="ownerName" value={settings.ownerName} /></label>
+        <p class="muted">Desde <a href="/admin/ganancias">Ganancias</a> elegís cada día si te llegan en USDT o en pesos.</p>
+      </section>
+      {
+        env.boliviaEnabled ? (
+          <section class="ap-card">
+            <h3>Precios en bolivianos</h3>
+            <div class="ap-row">
+              <label class="field">
+                Compra (BOB por USDT)
+                <input name="buyPriceBob" inputmode="decimal" value={fiat(settings.buyPriceBob)} />
+              </label>
+              <label class="field">
+                Venta (BOB por USDT)
+                <input name="sellPriceBob" inputmode="decimal" value={fiat(settings.sellPriceBob)} />
+              </label>
+            </div>
+            <p class="muted">{settings.pricesUpdatedAt ? `Actualizados ${new Date(settings.pricesUpdatedAt).toLocaleString('es-AR')}` : 'Nunca actualizados.'}</p>
+          </section>
+        ) : (
+          <>
+            <input type="hidden" name="buyPriceBob" value={fiat(settings.buyPriceBob)} />
+            <input type="hidden" name="sellPriceBob" value={fiat(settings.sellPriceBob)} />
+          </>
+        )
+      }
+      <section class="ap-card">
+        <h3>Límites para personas</h3>
+        <div class="ap-row">
+          <label class="field">Mínimo por operación (ARS)<input name="minOrderArs" inputmode="decimal" value={fiat(settings.minOrderArs)} /></label>
+          <label class="field">Máximo por operación (ARS)<input name="maxOrderArs" inputmode="decimal" value={fiat(settings.maxOrderArs)} /></label>
+        </div>
+        <div class="ap-row">
+          <label class="field">Límite diario por usuario (ARS)<input name="dailyLimitArs" inputmode="decimal" value={fiat(settings.dailyLimitArs)} /></label>
+          <span />
+        </div>
+        <div class="ap-row">
+          <label class="field">Mínimo de venta (USDT)<input name="minOrderUsdt" inputmode="decimal" value={toDecimal(settings.minOrderUsdt, USDT_DECIMALS)} /></label>
+          <label class="field">Máximo de venta (USDT)<input name="maxOrderUsdt" inputmode="decimal" value={toDecimal(settings.maxOrderUsdt, USDT_DECIMALS)} /></label>
+        </div>
+        <p class="muted">Ahora: {formatFiat(settings.minOrderArs)} a {formatFiat(settings.maxOrderArs)} por operación, {formatFiat(settings.dailyLimitArs)} por día.</p>
+      </section>
+      <section class="ap-card">
+        <h3>Límites para empresas</h3>
+        <div class="ap-row">
+          <label class="field">Máximo por operación (ARS)<input name="maxOrderArsBusiness" inputmode="decimal" value={fiat(settings.maxOrderArsBusiness)} /></label>
+          <label class="field">Límite diario por empresa (ARS)<input name="dailyLimitArsBusiness" inputmode="decimal" value={fiat(settings.dailyLimitArsBusiness)} /></label>
+        </div>
+        <div class="ap-row">
+          <label class="field">Máximo de venta (USDT)<input name="maxOrderUsdtBusiness" inputmode="decimal" value={toDecimal(settings.maxOrderUsdtBusiness, USDT_DECIMALS)} /></label>
+          <span />
+        </div>
+        <p class="muted">Los mínimos son los mismos que para personas. Ahora: hasta {formatFiat(settings.maxOrderArsBusiness)} por operación, {formatFiat(settings.dailyLimitArsBusiness)} por día.</p>
+      </section>
+      <section class="ap-card">
+        <h3>Vencimientos y pausa</h3>
+        <div class="ap-row">
+          <label class="field">Compra: minutos para transferir<input name="buyExpiryMinutes" type="number" min="5" max="1440" value={settings.buyExpiryMinutes} /></label>
+          <label class="field">Venta: minutos para enviar<input name="sellExpiryMinutes" type="number" min="5" max="1440" value={settings.sellExpiryMinutes} /></label>
+        </div>
+        <label class="ap-check"><input type="checkbox" name="paused" checked={settings.paused} /> <span>Pausar operaciones nuevas (las que están en curso siguen)</span></label>
+      </section>
+      <div class="ap-actions"><button class="btn btn--primary" type="submit">Guardar ajustes</button></div>
+    </form>
+  </div>
+</AppLayout>
+
+<style>
+  .ap-example { display: grid; gap: var(--s-3); align-content: start; padding: var(--s-4); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); }
+</style>

@@ -1,0 +1,154 @@
+/* Rampear page CSS: only what sits inside a visual (the drawn app windows and cards), the app-frame
+   recipe, the card group's panel height and the skip link. Tokens, grid, type and buttons come from
+   the kit in /assets. Weights stay at 400 and 500. */
+
+/* skip link: first child of the header's .wrap, hidden until focused */
+.skip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip:focus-visible { width: auto; height: auto; clip-path: none; padding: var(--s-2) var(--s-3); background: var(--bg); z-index: 20; }
+
+/* the lit ground plain, for the nav menu card's panel */
+.rp-lit { background: var(--ground-bg); }
+
+/* ---------- hero: the collage window and its small card ---------- */
+.hero__proof { font-size: var(--t-small); color: var(--muted); }
+.hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+@media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+
+.rp-win {
+  background: #fff; color: #1c1917; border-radius: 12px; overflow: hidden; font: 400 14px/1.4 var(--font-text);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 30px 70px -34px rgb(0 0 0 / .45);
+}
+.rp-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; color: #5f5853; }
+.rp-win__dots { display: flex; gap: 6px; }
+.rp-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #ddd8d4; }
+.rp-win__body { display: grid; grid-template-columns: 148px minmax(0, 1fr); min-height: 520px; }
+.rp-side { padding: 14px 10px; border-right: 1px solid rgb(0 0 0 / .07); display: grid; align-content: start; gap: 2px; font-size: 13px; color: #57504b; }
+.rp-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; white-space: nowrap; }
+.rp-side > span.is-on { background: rgb(0 0 0 / .05); color: #1c1917; font-weight: 500; }
+.rp-side > span i { width: 14px; height: 14px; border-radius: 4px; background: currentColor; opacity: .28; flex: none; }
+.rp-side .rp-side__label { height: 26px; margin-top: 8px; color: #8a827d; }
+.rp-main { padding: 16px var(--ly-cut-room, 48px) 16px 18px; display: grid; align-content: start; gap: 12px; min-width: 0; }
+.rp-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rp-main__head h4 { margin: 0; font: 500 16px/1.2 var(--font-text); letter-spacing: -0.01em; color: inherit; }
+.rp-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px; background: #1c1917; color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.rp-tabs { display: flex; gap: 4px; font-size: 13px; }
+.rp-tabs span { padding: 4px 10px; border-radius: 99px; color: #6b635e; white-space: nowrap; }
+.rp-tabs span.is-on { background: rgb(0 0 0 / .06); color: #1c1917; font-weight: 500; }
+.rp-rows { display: grid; border-top: 1px solid rgb(0 0 0 / .07); }
+.rp-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; }
+.rp-row b { display: block; font-weight: 500; color: #1c1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-row small { display: block; color: #6f6762; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-cur { display: grid; place-items: center; width: 40px; height: 32px; border-radius: 6px; background: #f1ede9; color: #3d3632; font: 500 13px/1 var(--font-mono); }
+
+/* status chips inside the drawn windows: neutral by default, the accent once (the row in progress) */
+.rp-chip { justify-self: end; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; color: #5f5853; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+.rp-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
+.rp-chip--done { color: #6f6762; }
+.rp-chip--wait { color: #7a4f12; background: #fbf1e1; box-shadow: inset 0 0 0 1px rgb(122 79 18 / .18); }
+.rp-chip--work, .rp-chip--ok { color: #0b6237; background: #e3f2ea; box-shadow: inset 0 0 0 1px rgb(15 125 69 / .22); }
+.rp-chip--work::before, .rp-chip--ok::before { background: var(--p-accent); opacity: 1; }
+
+/* the small result card over the window (layout.js plays its [data-step] lines) */
+.rp-note { background: #fff; color: #1c1917; border-radius: 12px; padding: 14px 16px; font: 400 13px/1.4 var(--font-text);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 18px 44px -20px rgb(0 0 0 / .45); }
+.rp-note__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.rp-note__row b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: #48413c; border-top: 1px solid rgb(0 0 0 / .06); }
+.rp-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e3f2ea; color: #0b6237; font-style: normal; font-size: 13px; font-weight: 500; }
+.rp-note__line b { font-weight: 500; color: #1c1917; }
+.rp-note--menu { width: 300px; }
+
+/* ---------- app-frame (sections-library.md, the whole recipe) ---------- */
+.app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+.app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+.app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+@media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+@media (max-width: 1023px) {
+  .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app > .app__pane--list { max-height: 252px; }
+  .app > .app__pane--list::after { display: none; }
+  .app .ui-win__side { display: none; }
+  .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+  .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+}
+@media (max-width: 639px) {
+  .app.ui { grid-template-rows: minmax(0, 1fr); }
+  .app > .app__pane--list { display: none; }
+  .app > .app__pane + .app__pane { border-top: 0; }
+}
+/* the app's own mark in the window's breadcrumb */
+.ui-win__crumb .mark--ui { width: 14px; height: 14px; }
+
+/* the open operation */
+.rp-detail { display: grid; align-content: start; gap: 20px; padding: 20px 24px 32px; font-size: 13px; line-height: 1.4; color: var(--u-ink); }
+.rp-detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rp-detail__head h4 { margin: 4px 0 0; font: 500 20px/1.2 var(--font-text); letter-spacing: -0.01em; }
+.rp-detail__amount { display: grid; gap: 4px; padding: 16px; border-radius: 10px; background: var(--u-fill); box-shadow: inset 0 0 0 1px var(--u-line); }
+.rp-detail__amount b { font: 500 28px/1.1 var(--font-text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.rp-detail__list { display: grid; margin: 0; }
+.rp-detail__list > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--u-line); }
+.rp-detail__list dt { color: var(--u-muted); }
+.rp-detail__list dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-detail__list--tight > div { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+.rp-detail__list--tight > div > span:first-child { color: var(--u-muted); }
+.rp-detail__list--tight > div > span:last-child { font-weight: 500; font-variant-numeric: tabular-nums; }
+.rp-ok { margin-left: 8px; font-weight: 400; color: var(--u-muted); }
+.rp-ok::before { content: "✓ "; color: var(--u-ink); }
+.rp-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.rp-timeline li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 36px; }
+.rp-timeline li + li::before { content: ""; position: absolute; left: 6px; top: -14px; height: 28px; width: 1px; background: var(--u-line-2, rgb(0 0 0 / .14)); }
+.rp-timeline__dot { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--u-border); background: var(--u-bg); position: relative; z-index: 1; }
+.rp-timeline .is-done .rp-timeline__dot { background: var(--u-ink); box-shadow: none; }
+.rp-timeline .is-work .rp-timeline__dot { background: var(--p-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--p-accent) 18%, transparent); }
+.rp-timeline .is-next { color: var(--u-muted); }
+
+/* ---------- the countries card group ---------- */
+#paises .panel { --p-h: 336px; }
+.rp-send, .rp-step { width: 400px; max-width: 100%; padding: 16px; display: grid; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--u-ink); }
+.rp-send__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; }
+.rp-field { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--u-border); background: var(--u-bg); }
+.rp-field__label { font-size: 13px; color: var(--u-muted); }
+.rp-field__value { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.rp-holder { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--u-fill); }
+.rp-holder .ui-avatar { width: 28px; height: 28px; }
+.rp-holder__text { display: grid; gap: 2px; min-width: 0; }
+.rp-holder__text b { font-weight: 500; }
+.rp-holder__text .ui-meta { overflow: hidden; text-overflow: ellipsis; }
+.rp-cta { display: grid; place-items: center; height: 40px; border-radius: 8px; background: var(--u-ink); color: var(--u-bg); font-weight: 500; font-size: 14px; }
+/* Networks card: the asset choices, the default one marked. */
+.rp-nets { display: grid; gap: 6px; }
+.rp-net { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--u-border); background: var(--u-bg); }
+.rp-net.is-on { box-shadow: inset 0 0 0 1.5px var(--u-accent); background: var(--u-tint); }
+.rp-net__coin { font: 500 13px/1 var(--font-mono); }
+.rp-net__chain { font-weight: 500; }
+
+/* ---------- the steps (pinned-chapters visuals) ---------- */
+.rp-step { box-shadow: var(--u-shadow); border-radius: var(--u-r); background: var(--u-bg); width: min(400px, 100%); }
+.rp-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.rp-checks li { display: flex; align-items: center; gap: 10px; height: 40px; border-top: 1px solid var(--u-line); }
+.rp-checks i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; box-shadow: inset 0 0 0 1.5px var(--u-border); }
+.rp-checks .is-done i { background: var(--u-ink); color: var(--u-bg); box-shadow: none; }
+.rp-checks li:not(.is-done) { color: var(--u-muted); }
+
+/* the kit fragments take the page's faces */
+:root { --ui-font: var(--font-text); --ui-mono: var(--font-mono); }
+
+/* the hero's proof line is a sentence people read: ink, not muted */
+.hero .hero__proof { color: var(--ink); }
+
+
+/* pinned-chapters at rest (tablets, phones, short screens, reduced motion): each drawn window keeps
+   its own height on the lit ground, never a full 4:3 box or a cut window */
+[data-moment="pinned-chapters"]:not(.is-live) .mo-pc__visual--lit { aspect-ratio: auto; width: 100%; padding: var(--s-5); }
+
+/* a phone: the hero window alone, its side bar hidden (layout-v4.md, the collage hero at 390) */
+@media (max-width: 639px) {
+  .rp-win__body { grid-template-columns: minmax(0, 1fr); }
+  .rp-side { display: none; }
+  .rp-holder { grid-template-columns: 28px minmax(0, 1fr); }
+  .rp-holder .ui-chip { grid-column: 2; justify-self: start; }
+}
+/* the FAQ list under its head when the split stacks */
+@media (max-width: 1023px) { #preguntas .faq { margin-top: var(--s-6); } }

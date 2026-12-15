@@ -1,0 +1,15 @@
+---
+import LegalPage from '@/components/legal/LegalPage.astro';
+import { legalPaths } from '@/i18n/legal';
+import type { LegalKey } from '@/i18n/legal/types';
+
+export const prerender = true;
+export const getStaticPaths = () => legalPaths('pt');
+
+interface Props {
+  docKey: LegalKey;
+}
+const { docKey } = Astro.props;
+---
+
+<LegalPage lang="pt" docKey={docKey} />
