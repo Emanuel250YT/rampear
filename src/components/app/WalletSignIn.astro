@@ -4,7 +4,7 @@
  * then the customer's own wallet, made on this device or opened from its sealed copy with their
  * password. Every step is in the markup and the script shows one at a time.
  */
-import { walletAuthConfig } from '@/server/integrations/cosmos-wallet';
+import { walletAuthConfig, walletPublicKey } from '@/server/integrations/cosmos-wallet';
 
 interface Props {
   mode: 'signin' | 'signup';
@@ -13,9 +13,11 @@ interface Props {
 }
 const { mode, next, accountType } = Astro.props;
 const config = walletAuthConfig()!;
+// Read by the server: Cosmos Pay's public-key route does not answer CORS to other sites.
+const publicKey = await walletPublicKey();
 ---
 
-<div class="ap-stack cw" data-cw data-api={config.api} data-app={config.appId} data-key-env={config.keyEnv} data-next={next}>
+<div class="ap-stack cw" data-cw data-api={config.api} data-app={config.appId} data-key={publicKey ?? undefined} data-key-env={config.keyEnv} data-next={next}>
   <div class="ap-head">
     <div>
       <h1>{mode === 'signup' ? 'Creá tu cuenta' : 'Ingresá a Rampear'}</h1>

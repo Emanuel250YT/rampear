@@ -36,10 +36,36 @@ export function walletAuthConfig(): { appId: string; api: string; keyEnv: 'prod'
 const jwksUrl = (appId: string): string => `${env.walletAuthApi}/v1/wallet-apps/jwks/${appId}`;
 
 let keyCache: { keys: Jwk[]; at: number } | null = null;
+let publicKeyCache: { key: string; at: number } | null = null;
 
-/** Forgets the cached key set (tests). */
+/** Forgets the cached key set and public key (tests). */
 export function resetWalletKeys(): void {
   keyCache = null;
+  publicKeyCache = null;
+}
+
+/**
+ * The shared public key the sign-in page sends as its API key. It is public on purpose, but
+ * Cosmos Pay's `/v1/public-key` answers CORS only to Cosmos Pay's own sites, so a browser on
+ * Rampear cannot read it: the server does, and the page carries it. Kept ten minutes; on a
+ * failed read the last good key, else null.
+ */
+export async function walletPublicKey(): Promise<string | null> {
+  if (!env.walletAuthEnabled) return null;
+  if (publicKeyCache && Date.now() - publicKeyCache.at < 600_000) return publicKeyCache.key;
+  try {
+    const response = await fetch(`${env.walletAuthApi}/v1/public-key?env=${env.COSMOS_WALLET_KEY_ENV}`, {
+      signal: AbortSignal.timeout(5_000),
+      headers: { accept: 'application/json' },
+    });
+    const { apiKey } = response.ok ? ((await response.json()) as { apiKey?: unknown }) : {};
+    if (typeof apiKey !== 'string' || !apiKey) throw new WalletAuthError(`public key answered ${response.status}`);
+    publicKeyCache = { key: apiKey, at: Date.now() };
+    return apiKey;
+  } catch (error) {
+    console.error('[cosmos-wallet] public key:', error instanceof Error ? error.message : error);
+    return publicKeyCache?.key ?? null;
+  }
 }
 
 /** The app's keys; fetched again for a key id not seen yet (at most once a minute), so a rotation

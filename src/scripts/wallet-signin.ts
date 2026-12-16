@@ -60,7 +60,8 @@ function start(root: HTMLElement): void {
   const $ = <T extends Element>(selector: string): T => root.querySelector<T>(selector)!;
   const errorBox = $<HTMLElement>('[data-cw-error]');
 
-  let publicKey: string | undefined;
+  // The server reads the shared public key for the page (its route does not answer CORS here).
+  let publicKey: string | undefined = root.dataset.key || undefined;
   let ready: Ready | null = null;
   let claimToken = '';
   let email = '';

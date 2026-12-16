@@ -27,7 +27,7 @@ import {
 } from '@/lib/cosmos-wallet';
 import { readSession, SESSION_COOKIE } from '@/server/auth';
 import { env } from '@/server/env';
-import { resetWalletKeys, verifyIdentityToken } from '@/server/integrations/cosmos-wallet';
+import { resetWalletKeys, verifyIdentityToken, walletPublicKey } from '@/server/integrations/cosmos-wallet';
 import { createUser, findUserByAuthSub } from '@/server/repos/users';
 import { ownAddressOn, ownWallet } from '@/server/repos/wallets';
 import { POST as finishSignIn } from '@/pages/auth/cosmos';
@@ -143,6 +143,42 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string) => {
     if (url === `${API}/v1/wallet-apps/jwks/${APP}`) return Response.json({ keys: [JWK] });
     return new Response('not found', { status: 404 });
+  });
+});
+
+describe('the shared public key', () => {
+  it('is read by the server, kept ten minutes, and the last good one survives a failed read', async () => {
+    let calls = 0;
+    let answer: () => Response = () => Response.json({ env: 'prod', apiKey: 'pk_one' });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url !== `${API}/v1/public-key?env=prod`) return new Response('not found', { status: 404 });
+      calls += 1;
+      return answer();
+    });
+    const now = vi.spyOn(Date, 'now');
+    try {
+      now.mockReturnValue(1_000_000);
+      expect(await walletPublicKey()).toBe('pk_one');
+      answer = () => Response.json({ env: 'prod', apiKey: 'pk_two' });
+      now.mockReturnValue(1_000_000 + 599_000);
+      expect(await walletPublicKey()).toBe('pk_one');
+      expect(calls).toBe(1);
+      now.mockReturnValue(1_000_000 + 601_000);
+      expect(await walletPublicKey()).toBe('pk_two');
+      answer = () => new Response('busy', { status: 503 });
+      now.mockReturnValue(1_000_000 + 1_300_000);
+      expect(await walletPublicKey()).toBe('pk_two');
+      expect(calls).toBe(3);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('is null when it was never read', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('network down');
+    });
+    expect(await walletPublicKey()).toBeNull();
   });
 });
 
