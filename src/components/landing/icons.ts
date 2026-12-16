@@ -1,19 +1,39 @@
 /*
- * Line icons for the landing (24px grid, stroke drawn in currentColor). Inline SVG strings, so a
- * component can drop one in with set:html.
+ * Pixel-art icons for the landing, in the same pixel line as the Geist Pixel type and the stepped
+ * button corners. Drawn on a 24-unit grid in 2-unit pixels with no anti-aliasing, filled in
+ * currentColor, and shown at 24px so one pixel is exactly two screen pixels.
+ *
+ * Most come from Pixelarticons by Gerrit Halfmann (MIT, see THIRD_PARTY_NOTICES.md). arrowRight,
+ * cardOff and shieldCheck are ours, on the same grid (the last two built from its card and shield).
+ * Inline SVG strings, so a component can drop one in with set:html.
  */
-const svg = (body: string, size = 20) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const svg = (body: string) =>
+  `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+
+/** Pixelarticons "card", crossed by a slash that leaves a one-pixel gap in the top edge. */
+const cardOff = svg(
+  '<path d="M4 4h2v2H4zm4 0h12v2H8zM4 18h16v2H4zM2 6h2v12H2zm18 0h2v12h-2z"/>' +
+    '<path d="M2 2h2v2H2zm2 2h2v2H4zm2 2h2v2H6zm2 2h2v2H8zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2z"/>',
+);
+
+/** Pixelarticons "shield" with a check inside it (offset one unit to sit on the shield's centre line). */
+const shieldCheck = svg(
+  '<path d="M4 2h16v2H4zM2 4h2v10H2zm18 0h2v10h-2zM4 14h2v2H4zm2 2h2v2H6zm4 4h4v2h-4zm10-6h-2v2h2zm-2 2h-2v2h2zm-2 2h-2v2h2zm-6 0H8v2h2z"/>' +
+    '<path d="M7 10h2v2H7zm2 2h2v2H9zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2z"/>',
+);
 
 export const icons = {
-  arrowUpRight: svg('<path d="M7 17L17 7M8 7h9v9"/>', 16),
-  arrowRight: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 18),
-  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16),
-  bank: svg('<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>'),
-  noBalance: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2M4 4l16 17"/>'),
-  price: svg('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
-  ownAccount: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/><path d="M15.5 4.5l1.5 1.5 3-3"/>'),
-  verify: svg('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/>'),
-  networks: svg('<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/>'),
-  code: svg('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>'),
+  /** Ours: an open arrow in the outline weight of the rest (Pixelarticons' own has a filled head). */
+  arrowRight: svg('<path d="M4 11h16v2H4zm8-6h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm0 4h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2z"/>'),
+  check: svg('<path d="M10 18H8v-2h2v2Zm-2-2H6v-2h2v2Zm4-2v2h-2v-2h2Zm-6 0H4v-2h2v2Zm8 0h-2v-2h2v2Zm2-2h-2v-2h2v2Zm2-2h-2V8h2v2Zm2-2h-2V6h2v2Z"/>'),
+  /** The FAQ toggle: its vertical bar (.icon-plus__v) folds away when the answer opens. */
+  plus: svg('<path d="M4 11h16v2H4z"/><path class="icon-plus__v" d="M11 4h2v16h-2z"/>'),
+  noBalance: cardOff,
+  price: svg('<path d="M16 22h-4v-2h4v2Zm-4-2h-2v-2h2v2Zm6 0h-2v-2h2v2Zm-8-2H8v-2h2v2Zm10 0h-2v-2h2v2ZM8 16H6v-2h2v2Zm14 0h-2v-4h2v4ZM6 14H4v-2h2v2Zm-2-2H2V4h2v8Zm16 0h-2v-2h2v2Zm-2-2h-2V8h2v2ZM8 8H6V6h2v2Zm8 0h-2V6h2v2Zm-2-2h-2V4h2v2Zm-2-2H4V2h8v2Z"/>'),
+  ownAccount: svg('<path d="M2 2h20v2H2zM0 4h2v16H0zm22 0h2v16h-2zM2 20h20v2H2zM14 7h6v2h-6zm0 4h6v2h-6zm0 4h4v2h-4zM6 7h4v4H6zm0 6h4v2H6zm4 2h2v2h-2zm-6 0h2v2H4z"/>'),
+  verify: shieldCheck,
+  networks: svg(
+    '<path d="M6 2h6v2H6zM4 4h2v2H4zm8 0h2v2h-2zm-8 8h2v2H4zm8 0h2v2h-2zm-6 2h6v2H6zM2 6h2v6H2zm12 0h2v6h-2z"/><path d="M14 8h4v2h-4zm-4 10h2v2h-2zm8-8h2v2h-2zm-6 10h2v2h-2zm6-2h2v2h-2z"/><path d="M12 20h6v2h-6zm-4-6h2v4H8zm12-2h2v6h-2zM7 6h4v2H7z"/><path d="M9 6h2v6H9zm6 8h2v4h-2zm-1-2h3v2h-3z"/>',
+  ),
+  code: svg('<path d="M11 18H9v-4h2v4Zm-4-1H5v-2h2v2Zm12-2v2h-2v-2h2ZM5 15H3v-2h2v2Zm16 0h-2v-2h2v2Zm-8-1h-2v-4h2v4ZM3 13H1v-2h2v2Zm20 0h-2v-2h2v2ZM5 11H3V9h2v2Zm16 0h-2V9h2v2Zm-6-1h-2V6h2v4ZM7 9H5V7h2v2Zm12 0h-2V7h2v2Z"/>'),
 } as const;

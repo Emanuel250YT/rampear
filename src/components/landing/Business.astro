@@ -1,7 +1,8 @@
 ---
-import { icons } from '@/components/landing/icons';
+import SectionGround from '@/components/landing/SectionGround.astro';
 import { landingCopy } from '@/i18n/landing';
 import { routes, type Locale } from '@/i18n/locales';
+import CtaButton from '@/components/landing/CtaButton.astro';
 /*
  * Businesses: the API pitch and its four facts beside a real request and response (the order
  * statuses and fields are the API's own). On the plain ground.
@@ -17,6 +18,8 @@ const apiBase = new URL('/api/v1', Astro.site ?? 'http://localhost:4330').href;
 ---
 
 <section class="section band" id="empresas">
+
+  <SectionGround ground="business" />
   <div class="wrap biz">
     <div class="biz__copy">
       <span class="eyebrow">{t.eyebrow}</span>
@@ -33,10 +36,7 @@ const apiBase = new URL('/api/v1', Astro.site ?? 'http://localhost:4330').href;
         }
       </ul>
       <div class="biz__actions">
-        <a class="btn btn--ink" href="/registro?tipo=empresa">
-          {t.ctaAccount}
-          <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
-        </a>
+        <CtaButton href="/registro?tipo=empresa" label={t.ctaAccount} variant="ink" />
         <a class="btn btn--line" href={routes.developers[lang]}>{t.ctaApi}</a>
       </div>
     </div>

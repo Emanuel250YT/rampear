@@ -1,8 +1,10 @@
 ---
+import SectionGround from '@/components/landing/SectionGround.astro';
 import { icons } from '@/components/landing/icons';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
 import type { Locale } from '@/i18n/locales';
+import CtaButton from '@/components/landing/CtaButton.astro';
 /*
  * The calculator: live quotes from /api/v1/quote (landing.ts), fixing pesos or dollars on either
  * side. landing.ts finds its parts by their data-* attributes, so those stay as they are.
@@ -16,6 +18,8 @@ const c = landingCopy[lang].calc;
 ---
 
 <section class="section band" id="cotizar">
+
+  <SectionGround ground="quote" />
   <div class="wrap quote">
     <div class="quote__copy">
       <span class="eyebrow">{t.eyebrow}</span>
@@ -49,10 +53,7 @@ const c = landingCopy[lang].calc;
         <strong class="mono" data-calc-result-value>—</strong>
         <small data-calc-result-meta>{c.quoting}</small>
       </div>
-      <a class="btn btn--primary btn--block" href={site.signupUrl}>
-        {t.cta}
-        <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
-      </a>
+      <CtaButton href={site.signupUrl} label={t.cta} block />
     </form>
   </div>
 </section>

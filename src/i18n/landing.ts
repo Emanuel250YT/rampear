@@ -1,9 +1,12 @@
+import { networkCount } from '@/config/networks';
 import type { Locale } from '@/i18n/locales';
 
 /*
  * Every word of the landing (home page, nav and footer) in each language. Copy rules: Rampear is a
  * ramp, never a wallet (no balance); marketing copy says "crypto" or "US$", never a token name; no
- * provider is named. A heading with a highlighted word is [before, highlighted, after].
+ * provider is named (the one exception: Cosmos, by the owner's choice, among the companies that trust
+ * Rampear). Networks: Stellar first, and the whole list, never "and more". A heading with a
+ * highlighted word is [before, highlighted, after].
  */
 type Highlighted = readonly [string, string, string];
 /** A direction of the ramp: the card's words and the two ends of its diagram. */
@@ -39,11 +42,13 @@ export interface LandingCopy {
     lines: readonly [string, string];
     lead: string;
     ctaQuote: string;
-    /** The stats row: two live prices and the products that already run on Rampear. */
-    stats: { buy: string; sell: string; clients: string };
+    /** The stats row: the two live prices. */
+    stats: { buy: string; sell: string };
   };
-  /** The strip of networks under the hero (names only, no logos). */
-  networks: { label: string; more: string };
+  /** The carousel of every network under the hero. */
+  networks: { label: string };
+  /** The carousel of the companies that trust Rampear, under the networks. */
+  trust: { label: string };
   /** The ramp: both directions and the API, as three cards. */
   ramp: {
     eyebrow: string;
@@ -165,9 +170,10 @@ const es: LandingCopy = {
     lines: ['Pesos a cripto,', 'cripto a pesos.'],
     lead: 'La rampa de entrada y salida para personas y empresas en Argentina. Transferís pesos y recibís cripto en tu cuenta de destino, o enviás cripto y cobrás en tu banco.',
     ctaQuote: 'Cotizar ahora',
-    stats: { buy: 'Dólar cripto · entrada', sell: 'Dólar cripto · salida', clients: 'Ya usan Rampear' },
+    stats: { buy: 'Dólar cripto · entrada', sell: 'Dólar cripto · salida' },
   },
-  networks: { label: 'Recibí y enviá en la red que ya usás', more: 'y más' },
+  networks: { label: 'Recibí y enviá en la red que ya usás' },
+  trust: { label: 'Empresas que confían en nosotros' },
   ramp: {
     eyebrow: 'La rampa',
     heading: ['Una rampa, ', 'dos sentidos', ''],
@@ -239,7 +245,7 @@ const es: LandingCopy = {
       { title: 'Precio todo incluido', text: 'Lo que ves al cotizar es lo que pagás: sin comisiones aparte ni costos de mantenimiento.' },
       { title: 'Solo cuentas a tu nombre', text: 'Entrás desde una cuenta con tu CUIT y cobrás en un CBU, CVU o alias tuyo. Nadie puede cobrar por vos.' },
       { title: 'Verificás una vez', text: 'Revisamos tu identidad antes de la primera operación y después operás sin repetir trámites.' },
-      { title: 'Muchas monedas y redes', text: 'Dólares digitales y otras criptomonedas en Tron, Ethereum, Solana, Base, Polygon y más.' },
+      { title: 'Muchas monedas y redes', text: `Dólares digitales y otras criptomonedas en ${networkCount} redes, de Stellar y Solana a Ethereum, Base, Tron y Bitcoin.` },
       { title: 'Hecho para empresas', text: 'Límites más altos, claves de API, billeteras autorizadas y tu propia referencia en cada orden.' },
     ],
   },
@@ -266,7 +272,7 @@ const es: LandingCopy = {
       { q: '¿Rampear es una billetera?', a: 'No. Somos una rampa de entrada y salida: convertimos tus pesos en cripto y tu cripto en pesos. La cripto va directo a tu cuenta de destino, tu billetera o tu exchange, y los pesos a tu cuenta bancaria. No guardamos saldo ni te pedimos claves privadas.' },
       { q: '¿Qué necesito para abrir una cuenta?', a: 'Como persona, tu DNI y tu CUIT o CUIL. Como empresa, la razón social, el CUIT de la empresa y los datos de quien la representa. Revisamos todo antes de la primera operación.' },
       { q: '¿Cuánto cuesta?', a: 'El precio que ves ya incluye todo. No hay comisiones aparte ni costos de mantenimiento.' },
-      { q: '¿Qué monedas y redes aceptan?', a: 'Dólares digitales y otras criptomonedas en muchas redes, como Tron, Ethereum, Solana, Base o Polygon. Elegís la moneda y la red al crear la orden, y el precio ya incluye la conversión.' },
+      { q: '¿Qué monedas y redes aceptan?', a: `Dólares digitales y otras criptomonedas en ${networkCount} redes, entre ellas Stellar, Solana, Ethereum, Base, Tron y Polygon. Elegís la moneda y la red al crear la orden, y el precio ya incluye la conversión.` },
       { q: '¿Desde qué cuentas puedo transferir?', a: 'Desde cualquier banco o billetera virtual de Argentina, con una cuenta a tu nombre o, si operás como empresa, de la empresa. Un pago con otro CUIT queda en revisión.' },
       { q: '¿A qué cuentas puedo retirar?', a: 'A un CBU, CVU o alias con tu CUIT, o con el de la empresa. Antes de vender te mostramos el titular.' },
       { q: '¿Tienen API para empresas?', a: 'Sí. Desde tu cuenta creás claves para cotizar y crear órdenes desde tu sistema, y elegís a qué billeteras se puede enviar.' },
@@ -338,9 +344,10 @@ const en: LandingCopy = {
     lines: ['Pesos to crypto,', 'crypto to pesos.'],
     lead: 'The on-ramp and off-ramp for people and businesses in Argentina. Transfer pesos and receive crypto in your destination account, or send crypto and get paid in your bank.',
     ctaQuote: 'Get a quote',
-    stats: { buy: 'Crypto dollar · on-ramp', sell: 'Crypto dollar · off-ramp', clients: 'Already on Rampear' },
+    stats: { buy: 'Crypto dollar · on-ramp', sell: 'Crypto dollar · off-ramp' },
   },
-  networks: { label: 'Receive and send on the network you already use', more: 'and more' },
+  networks: { label: 'Receive and send on the network you already use' },
+  trust: { label: 'Companies that trust us' },
   ramp: {
     eyebrow: 'The ramp',
     heading: ['One ramp, ', 'two ways', ''],
@@ -412,7 +419,7 @@ const en: LandingCopy = {
       { title: 'All-in price', text: 'What you see when you quote is what you pay: no extra fees or upkeep costs.' },
       { title: 'Only accounts in your name', text: 'You pay from an account under your CUIT and get paid to your own CBU, CVU or alias. Nobody can cash out for you.' },
       { title: 'Verify once', text: 'We review your identity before your first order, then you trade without repeating paperwork.' },
-      { title: 'Many currencies and networks', text: 'Digital dollars and other cryptocurrencies on Tron, Ethereum, Solana, Base, Polygon and more.' },
+      { title: 'Many currencies and networks', text: `Digital dollars and other cryptocurrencies on ${networkCount} networks, from Stellar and Solana to Ethereum, Base, Tron and Bitcoin.` },
       { title: 'Built for businesses', text: 'Higher limits, API keys, approved wallets and your own reference on every order.' },
     ],
   },
@@ -439,7 +446,7 @@ const en: LandingCopy = {
       { q: 'Is Rampear a wallet?', a: 'No. We are an on-ramp and off-ramp: we turn your pesos into crypto and your crypto into pesos. The crypto goes straight to your destination account, your wallet or your exchange, and the pesos to your bank account. We hold no balance and never ask for private keys.' },
       { q: 'What do I need to open an account?', a: 'As a person, your DNI (Argentine ID) and your CUIT or CUIL (tax ID). As a business, the legal name, the company’s CUIT and the details of its representative. We review everything before your first order.' },
       { q: 'How much does it cost?', a: 'The price you see already includes everything. There are no separate fees or maintenance costs.' },
-      { q: 'Which coins and networks do you accept?', a: 'Digital dollars and other cryptocurrencies on many networks, such as Tron, Ethereum, Solana, Base or Polygon. You pick the coin and network when you create the order, and the price already includes the conversion.' },
+      { q: 'Which coins and networks do you accept?', a: `Digital dollars and other cryptocurrencies on ${networkCount} networks, Stellar, Solana, Ethereum, Base, Tron and Polygon among them. You pick the coin and network when you create the order, and the price already includes the conversion.` },
       { q: 'Which accounts can I transfer from?', a: 'From any bank or digital wallet in Argentina, with an account in your name or, if you trade as a business, the company’s. A payment from another CUIT is held for review.' },
       { q: 'Which accounts can I withdraw to?', a: 'To a CBU, CVU or alias under your CUIT, or the company’s. Before you sell, we show you the account holder.' },
       { q: 'Do you have an API for businesses?', a: 'Yes. From your account you create keys to quote and create orders from your system, and you choose which wallets it can send to.' },
@@ -511,9 +518,10 @@ const pt: LandingCopy = {
     lines: ['Pesos em cripto,', 'cripto em pesos.'],
     lead: 'A rampa de entrada e saída para pessoas e empresas na Argentina. Você transfere pesos e recebe cripto na sua conta de destino, ou envia cripto e recebe no seu banco.',
     ctaQuote: 'Cotar agora',
-    stats: { buy: 'Dólar cripto · entrada', sell: 'Dólar cripto · saída', clients: 'Já usam a Rampear' },
+    stats: { buy: 'Dólar cripto · entrada', sell: 'Dólar cripto · saída' },
   },
-  networks: { label: 'Receba e envie na rede que você já usa', more: 'e mais' },
+  networks: { label: 'Receba e envie na rede que você já usa' },
+  trust: { label: 'Empresas que confiam em nós' },
   ramp: {
     eyebrow: 'A rampa',
     heading: ['Uma rampa, ', 'dois sentidos', ''],
@@ -585,7 +593,7 @@ const pt: LandingCopy = {
       { title: 'Preço com tudo incluído', text: 'O que você vê ao cotar é o que você paga: sem taxas extras nem custos de manutenção.' },
       { title: 'Só contas no seu nome', text: 'Você paga de uma conta com o seu CUIT e recebe em um CBU, CVU ou alias seu. Ninguém pode receber por você.' },
       { title: 'Verificação única', text: 'Revisamos a sua identidade antes da primeira operação e depois você opera sem repetir trâmites.' },
-      { title: 'Muitas moedas e redes', text: 'Dólares digitais e outras criptomoedas em Tron, Ethereum, Solana, Base, Polygon e mais.' },
+      { title: 'Muitas moedas e redes', text: `Dólares digitais e outras criptomoedas em ${networkCount} redes, de Stellar e Solana a Ethereum, Base, Tron e Bitcoin.` },
       { title: 'Feito para empresas', text: 'Limites maiores, chaves de API, carteiras autorizadas e a sua própria referência em cada ordem.' },
     ],
   },
@@ -612,7 +620,7 @@ const pt: LandingCopy = {
       { q: 'A Rampear é uma carteira?', a: 'Não. Somos uma rampa de entrada e saída: convertemos seus pesos em cripto e sua cripto em pesos. A cripto vai direto para a sua conta de destino, sua carteira ou sua exchange, e os pesos para a sua conta bancária. Não guardamos saldo nem pedimos chaves privadas.' },
       { q: 'O que preciso para abrir uma conta?', a: 'Como pessoa, seu DNI (documento argentino) e seu CUIT ou CUIL (identificação fiscal). Como empresa, a razão social, o CUIT da empresa e os dados de quem a representa. Revisamos tudo antes da primeira operação.' },
       { q: 'Quanto custa?', a: 'O preço que você vê já inclui tudo. Não há taxas à parte nem custos de manutenção.' },
-      { q: 'Quais moedas e redes vocês aceitam?', a: 'Dólares digitais e outras criptomoedas em muitas redes, como Tron, Ethereum, Solana, Base ou Polygon. Você escolhe a moeda e a rede ao criar a ordem, e o preço já inclui a conversão.' },
+      { q: 'Quais moedas e redes vocês aceitam?', a: `Dólares digitais e outras criptomoedas em ${networkCount} redes, entre elas Stellar, Solana, Ethereum, Base, Tron e Polygon. Você escolhe a moeda e a rede ao criar a ordem, e o preço já inclui a conversão.` },
       { q: 'De quais contas posso transferir?', a: 'De qualquer banco ou carteira digital da Argentina, com uma conta no seu nome ou, se você opera como empresa, da empresa. Um pagamento com outro CUIT fica em revisão.' },
       { q: 'Para quais contas posso sacar?', a: 'Para um CBU, CVU ou alias com o seu CUIT, ou com o da empresa. Antes de vender, mostramos o titular.' },
       { q: 'Vocês têm API para empresas?', a: 'Sim. Pela sua conta você cria chaves para cotar e criar ordens pelo seu sistema, e escolhe para quais carteiras é possível enviar.' },

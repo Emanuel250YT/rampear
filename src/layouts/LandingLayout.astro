@@ -1,7 +1,9 @@
 ---
 // Self-hosted fonts (bundled by Astro): no request to a font CDN, so visitors' IPs stay with us.
-// Geist Pixel sets the whole page; Geist Mono only code and the ASCII canvases, which need fixed cells.
-import '@fontsource/geist-pixel';
+// Geist Pixel sets the whole page (our merged-outline copy, see the stylesheet); Geist Mono only code
+// and the ASCII canvases, which need fixed cells. The Latin Geist Pixel file is preloaded.
+import pixelLatin from '@/assets/fonts/geist-pixel-latin.woff2?url';
+import '@/styles/geist-pixel.css';
 import '@fontsource-variable/geist-mono';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
@@ -45,6 +47,7 @@ const href = (l: Locale) => new URL(routes[page][l], siteUrl).href;
         document.documentElement.dataset.theme = theme;
       })();
     </script>}
+    <link rel="preload" href={pixelLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={href(lang)} />
     {locales.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={href(l)} />)}

@@ -6,6 +6,7 @@ import Footer from '@/components/landing/Footer.astro';
 import Hero from '@/components/landing/Hero.astro';
 import Nav from '@/components/landing/Nav.astro';
 import Networks from '@/components/landing/Networks.astro';
+import Trust from '@/components/landing/Trust.astro';
 import Quote from '@/components/landing/Quote.astro';
 import Ramp from '@/components/landing/Ramp.astro';
 import Steps from '@/components/landing/Steps.astro';
@@ -28,6 +29,7 @@ const calc = { ...landingCopy[lang].calc, locale: numberLocale[lang], decimal: l
   <main>
     <Hero lang={lang} />
     <Networks lang={lang} />
+    <Trust lang={lang} />
     <Ramp lang={lang} />
     <Quote lang={lang} />
     <Steps lang={lang} />

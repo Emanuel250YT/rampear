@@ -1,38 +1,31 @@
 ---
+import Marquee from '@/components/landing/Marquee.astro';
+import { networks } from '@/config/networks';
 import { landingCopy } from '@/i18n/landing';
 import type { Locale } from '@/i18n/locales';
 /*
- * Under the hero: the networks a customer can receive and send on, each with its own mark
- * (public/logos/networks, sources in its SOURCES.md). The list matches the FAQ answer; the quote
- * form offers every network the gateway supports.
+ * Under the hero: every network a customer can receive on and send from, Stellar first, each with
+ * its mark, in a carousel (src/config/networks.ts; logos and sources in public/logos/networks).
  */
 interface Props {
   lang: Locale;
 }
 const { lang } = Astro.props;
 const t = landingCopy[lang].networks;
-const networks = [
-  { name: 'Tron', logo: '/logos/networks/tron.webp' },
-  { name: 'Ethereum', logo: '/logos/networks/eth.webp' },
-  { name: 'Solana', logo: '/logos/networks/sol.svg' },
-  { name: 'Base', logo: '/logos/networks/base.webp' },
-  { name: 'Polygon', logo: '/logos/networks/pol.webp' },
-];
 ---
 
 <section class="networks band" aria-label={t.label}>
   <div class="wrap networks__inner">
     <p class="networks__label">{t.label}</p>
-    <ul class="networks__list">
+    <Marquee label={t.label} seconds={150}>
       {
         networks.map((n) => (
-          <li>
+          <li class="marquee__item">
             <img src={n.logo} alt="" width="28" height="28" loading="lazy" decoding="async" />
             {n.name}
           </li>
         ))
       }
-      <li class="networks__more">{t.more}</li>
-    </ul>
+    </Marquee>
   </div>
 </section>

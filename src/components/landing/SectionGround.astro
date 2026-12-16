@@ -1,0 +1,75 @@
+---
+// The animated ground of a landing section: a whole 3D scene drawn as ASCII particles over the full
+// section, made to match what the section says, with the section's own 3D model in front of it, all
+// by the renderer of the hero's logo (glyph-logo.ts). The model draws in its frame
+// (.ground__model--<name>, placed per breakpoint in landing.css). The carousel strips under the hero
+// have no ground (the user's call: nothing moves behind the logos). Each ground makes its WebGL context only near the screen (data-lazy).
+// Models and scenes: public/models, made by scripts/model-points.py (sources in THIRD_PARTY_NOTICES.md).
+//
+// model: the object (motion flip / turn / sway, resting yaw and pitch, size in its frame: 1 = three
+// quarters of its height). scene: <name>-scene.bin and, with flow, <name>-flow.bin; flow, lane and
+// sceneCam as documented in glyph-logo.ts (GL axes: x right, y up, z towards the viewer).
+
+export type Ground = 'ramp' | 'quote' | 'steps' | 'why' | 'business' | 'faq' | 'close';
+
+interface Props {
+  ground: Ground;
+  /** False when the page places the model's frame itself (the FAQ, in its sticky heading). */
+  frame?: boolean;
+}
+const { ground, frame = true } = Astro.props;
+
+interface Setting {
+  model?: string;
+  motion?: string;
+  yaw?: string;
+  pitch?: string;
+  scale?: string;
+  tone?: string;
+  flow: string;
+  lane?: string;
+  sceneCam: string;
+  sceneLevel?: string;
+  flowLevel?: string;
+}
+
+const settings: Record<Ground, Setting> = {
+  // Four ramps at different depths, coins rolling up two and down the other two.
+  ramp: { model: 'coin', motion: 'flip', scale: '1.05', flow: '1,0.36,0,0.8,34.01,0', lane: '0,0,1,0.7854,1.5708', sceneCam: '0,0.12,0,12', flowLevel: '1.4' },
+  // A live price chart scrolling past a graph-paper wall.
+  quote: { model: 'register', motion: 'turn', yaw: '-0.6', pitch: '-0.18', scale: '0.95', flow: '-1,0,0,0.8,32,0', sceneCam: '0,0.06,0,12' },
+  // A giant staircase of three numbered steps, the floor coming towards the viewer.
+  steps: { model: 'ladder', motion: 'turn', yaw: '1', scale: '1.1', flow: '0,0,1,0.5,24,-10', sceneCam: '0,0.22,0,13', sceneLevel: '1' },
+  // Two accounts at the edges, transfers running straight between them: nothing in the middle.
+  why: { model: 'padlock', motion: 'sway', yaw: '0.2', scale: '1.15', flow: '1,0,0,1.6,11,0', lane: '0,1,0,1.5708,1.5708', sceneCam: '0,0.1,0,12', sceneLevel: '1' },
+  // A city seen from above, traffic both ways along its streets.
+  business: { model: 'towers', motion: 'sway', yaw: '0.25', pitch: '-0.12', scale: '1.25', flow: '1,0,0,1,40,0', lane: '0,0,1,1.0472,-0.5236', sceneCam: '0,0.5,0,16' },
+  // Questions rising like ideas.
+  faq: { model: 'bulb', motion: 'turn', scale: '1.15', flow: '0,1,0,0.4,12,0', sceneCam: '0,0.08,0,12', flowLevel: '1.1' },
+  // A corridor of open doors, the floor running in.
+  close: { model: 'key', motion: 'turn', tone: 'ink', scale: '1.2', flow: '0,0,-1,0.7,23.1,-7.6', sceneCam: '0,0.08,0,10' },
+};
+
+const s = settings[ground];
+const data: Record<string, string> = {
+  'data-scene': ground,
+  'data-scene-fixed': '',
+  'data-flow': s.flow,
+  'data-scene-cam': s.sceneCam,
+  'data-model': s.model ?? 'none',
+  'data-haze': '0',
+};
+if (s.lane) data['data-lane'] = s.lane;
+if (s.sceneLevel) data['data-scene-level'] = s.sceneLevel;
+if (s.flowLevel) data['data-flow-level'] = s.flowLevel;
+for (const key of ['motion', 'yaw', 'pitch', 'scale', 'tone'] as const) if (s[key]) data[`data-${key}`] = s[key]!;
+if (s.model) data['data-frame'] = `.ground__model--${ground}`;
+if (ground === 'faq') data['data-frame-live'] = '';
+---
+
+<div class:list={['ground', `ground--${ground}`]} aria-hidden="true" data-glyph-logo data-lazy {...data}></div>
+{s.model && frame && <div class:list={['ground__model', `ground__model--${ground}`]} aria-hidden="true"></div>}
+
+<script>
+  import '@/scripts/section-ground';
+</script>

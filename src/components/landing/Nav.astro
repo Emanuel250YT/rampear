@@ -2,10 +2,10 @@
 import LangMenu from '@/components/landing/LangMenu.astro';
 import Logo from '@/components/landing/Logo.astro';
 import ThemeToggle from '@/components/landing/ThemeToggle.astro';
-import { icons } from '@/components/landing/icons';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
 import { defaultLocale, homeSection, routes, type Locale, type PageKey } from '@/i18n/locales';
+import CtaButton from '@/components/landing/CtaButton.astro';
 
 interface Props {
   /** "night" floats over the home page's dark hero; "light" is a plain bar for inner pages. */
@@ -37,10 +37,7 @@ const links = [
       <LangMenu lang={lang} page={page} label={t.language} />
       {site.themeSwitch && <ThemeToggle toDark={t.toDark} toLight={t.toLight} />}
       <a class="nav__signin" href={site.signinUrl}>{t.signin}</a>
-      <a class="btn btn--primary btn--sm" href={site.signupUrl}>
-        {t.signup}
-        <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
-      </a>
+      <CtaButton href={site.signupUrl} label={t.signup} small />
     </div>
   </div>
 </header>

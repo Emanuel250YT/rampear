@@ -1,4 +1,5 @@
 ---
+import SectionGround from '@/components/landing/SectionGround.astro';
 import SectionHead from '@/components/landing/SectionHead.astro';
 import { landingCopy } from '@/i18n/landing';
 import type { Locale } from '@/i18n/locales';
@@ -15,6 +16,8 @@ const ids = ['in', 'out'] as const;
 ---
 
 <section class="section band--soft" id="pasos">
+
+  <SectionGround ground="steps" />
   <div class="wrap">
     <SectionHead eyebrow={t.eyebrow} heading={t.heading} lead={t.lead} />
     <div class="cards cards--2">

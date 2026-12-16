@@ -1,12 +1,12 @@
 ---
 import { icons } from '@/components/landing/icons';
-import cosmosPay from '@/assets/clients/cosmos-pay.svg?raw';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
 import type { Locale } from '@/i18n/locales';
+import CtaButton from '@/components/landing/CtaButton.astro';
 /*
  * First screen, always on the night ground: a live-price chip, the headline, both actions and a
- * row of three cards (two live prices, the products already running on Rampear). Behind it, only
+ * row of two cards with the live prices. Behind it, only
  * the 3D logo drawn as ASCII particles (glyph-logo.ts); without WebGL the plain night ground
  * stays. Prices are live: landing.ts fills every [data-live] element.
  *
@@ -19,8 +19,6 @@ interface Props {
 const { lang } = Astro.props;
 const t = landingCopy[lang].hero;
 const signup = landingCopy[lang].nav.signup;
-// The client's lockup is decorative next to its name for screen readers.
-const cosmosPayMark = cosmosPay.replace('role="img"', 'aria-hidden="true" focusable="false"');
 ---
 
 <section class="hero band--night" id="contenido">
@@ -39,10 +37,7 @@ const cosmosPayMark = cosmosPay.replace('role="img"', 'aria-hidden="true" focusa
       <h1 class="hero__title"><span class="hero__line">{t.lines[0]}</span> <span class="hero__line">{t.lines[1]}</span></h1>
       <p class="hero__lead">{t.lead}</p>
       <div class="hero__actions">
-        <a class="btn btn--primary" href={site.signupUrl}>
-          {signup}
-          <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
-        </a>
+        <CtaButton href={site.signupUrl} label={signup} />
         <a class="btn btn--night" href="#cotizar">{t.ctaQuote}</a>
       </div>
     </div>
@@ -55,16 +50,6 @@ const cosmosPayMark = cosmosPay.replace('role="img"', 'aria-hidden="true" focusa
       <div class="stat">
         <dt>{t.stats.sell}</dt>
         <dd class="mono" data-live="sell">—</dd>
-      </div>
-      <div class="stat stat--client">
-        <dt>{t.stats.clients}</dt>
-        <dd>
-          <span class="client">
-            <span class="client__mark" set:html={cosmosPayMark} />
-            <span class="client__product" aria-hidden="true">Wallet</span>
-            <span class="sr">Cosmos Pay Wallet</span>
-          </span>
-        </dd>
       </div>
     </dl>
   </div>

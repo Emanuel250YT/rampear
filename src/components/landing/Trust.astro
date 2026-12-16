@@ -1,0 +1,37 @@
+---
+import Marquee from '@/components/landing/Marquee.astro';
+import cosmos from '@/assets/clients/cosmos.svg?raw';
+import { landingCopy } from '@/i18n/landing';
+import type { Locale } from '@/i18n/locales';
+/*
+ * Under the networks: the companies that trust Rampear, in a carousel like the networks'. Today one,
+ * Cosmos (its own mark, not Cosmos Pay's), repeated to fill the row; each new company is one more
+ * entry in `companies`.
+ */
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = landingCopy[lang].trust;
+// The mark is decorative next to the company's name for screen readers.
+const mark = (svg: string): string => svg.replace('role="img"', 'aria-hidden="true" focusable="false"');
+const companies = [{ name: 'Cosmos', svg: mark(cosmos) }];
+// Enough entries for the row to be wider than the screen before it repeats.
+const row = Array.from({ length: Math.max(1, Math.ceil(6 / companies.length)) }, () => companies).flat();
+---
+
+<section class="networks trust band" aria-label={t.label}>
+  <div class="wrap networks__inner">
+    <p class="networks__label">{t.label}</p>
+    <Marquee label={t.label} seconds={40}>
+      {
+        row.map((c, i) => (
+          <li class="marquee__item trust__item" aria-hidden={i >= companies.length ? 'true' : undefined}>
+            <span class="trust__mark" set:html={c.svg} />
+            <span class="sr">{c.name}</span>
+          </li>
+        ))
+      }
+    </Marquee>
+  </div>
+</section>

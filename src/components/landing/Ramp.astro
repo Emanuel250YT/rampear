@@ -1,9 +1,11 @@
 ---
+import SectionGround from '@/components/landing/SectionGround.astro';
 import SectionHead from '@/components/landing/SectionHead.astro';
 import { icons } from '@/components/landing/icons';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
 import { routes, type Locale } from '@/i18n/locales';
+import CtaButton from '@/components/landing/CtaButton.astro';
 /*
  * The ramp, on the night ground: the way in, the way out and the API, as three cards. Each
  * direction draws its own small diagram (from one of your accounts, along a track, to another);
@@ -22,6 +24,8 @@ const statuses = ['awaiting_payment', 'paid', 'sending', 'completed'];
 ---
 
 <section class="section band--night" id="rampa">
+
+  <SectionGround ground="ramp" />
   <div class="wrap">
     <SectionHead eyebrow={t.eyebrow} heading={t.heading} lead={t.lead} />
     <div class="cards cards--3">
@@ -42,10 +46,7 @@ const statuses = ['awaiting_payment', 'paid', 'sending', 'completed'];
             </div>
             <h3>{card.title}</h3>
             <p>{card.text}</p>
-            <a class="btn btn--primary btn--sm card__cta" href={site.signupUrl}>
-              {card.cta}
-              <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
-            </a>
+            <CtaButton href={site.signupUrl} label={card.cta} small class="card__cta" />
           </article>
         ))
       }
@@ -61,7 +62,7 @@ const statuses = ['awaiting_payment', 'paid', 'sending', 'completed'];
         <p>{t.api.text}</p>
         <a class="btn btn--night btn--sm card__cta" href={routes.developers[lang]}>
           {t.api.cta}
-          <span class="btn__arrow"><Fragment set:html={icons.arrowUpRight} /></span>
+          <span class="btn__arrow"><Fragment set:html={icons.arrowRight} /></span>
         </a>
       </article>
     </div>

@@ -1,4 +1,5 @@
 ---
+import SectionGround from '@/components/landing/SectionGround.astro';
 import SectionHead from '@/components/landing/SectionHead.astro';
 import { icons } from '@/components/landing/icons';
 import { landingCopy } from '@/i18n/landing';
@@ -14,6 +15,8 @@ const glyphs = [icons.noBalance, icons.price, icons.ownAccount, icons.verify, ic
 ---
 
 <section class="section band--night" id="por-que">
+
+  <SectionGround ground="why" />
   <div class="wrap">
     <SectionHead eyebrow={t.eyebrow} heading={t.heading} lead={t.lead} />
     <ul class="cards cards--3 why">

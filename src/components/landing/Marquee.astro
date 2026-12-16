@@ -1,0 +1,19 @@
+---
+/*
+ * A carousel that never stops: the items in one row drifting left, the row drawn twice so the loop
+ * has no seam (the copy is hidden from screen readers). Transform-only (landing.css, .marquee);
+ * pauses under the pointer and while its section is off screen. seconds: one full pass.
+ */
+interface Props {
+  label: string;
+  seconds: number;
+}
+const { label, seconds } = Astro.props;
+---
+
+<div class="marquee" style={`--marquee-time: ${seconds}s`}>
+  <div class="marquee__track">
+    <ul class="marquee__group" aria-label={label}><slot /></ul>
+    <ul class="marquee__group" aria-hidden="true"><slot /></ul>
+  </div>
+</div>

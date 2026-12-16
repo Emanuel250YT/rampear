@@ -1,0 +1,30 @@
+---
+// The landing's main call to action ("Crear cuenta" and kin): a pixel-cornered button that a band of
+// light pixels crosses every few seconds. On hover or keyboard focus a deep green panel with the
+// hero's dot field wipes across it in one motion and shows the label and arrow in lime.
+// The panel repeats the label for the eye only (aria-hidden). Styles: .btn--fx in landing.css.
+import { icons } from '@/components/landing/icons';
+
+interface Props {
+  href: string;
+  label: string;
+  /** primary: lime on the night grounds; ink: dark on the lime band. */
+  variant?: 'primary' | 'ink';
+  small?: boolean;
+  block?: boolean;
+  class?: string;
+}
+const { href, label, variant = 'primary', small = false, block = false, class: extra } = Astro.props;
+---
+
+<a class:list={['btn', `btn--${variant}`, 'btn--fx', { 'btn--sm': small, 'btn--block': block }, extra]} href={href}>
+  <span class="btn__glint" aria-hidden="true"></span>
+  <span class="btn__label">{label}</span>
+  <span class="btn__arrow"><Fragment set:html={icons.arrowRight} /></span>
+  <span class="btn__panel" aria-hidden="true">
+    <span class="btn__panel-inner">
+      <span class="btn__label">{label}</span>
+      <span class="btn__arrow"><Fragment set:html={icons.arrowRight} /></span>
+    </span>
+  </span>
+</a>

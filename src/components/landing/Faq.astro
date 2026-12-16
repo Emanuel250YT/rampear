@@ -1,8 +1,10 @@
 ---
+import SectionGround from '@/components/landing/SectionGround.astro';
+import { icons } from '@/components/landing/icons';
 import { site } from '@/config/site';
 import { landingCopy } from '@/i18n/landing';
 import type { Locale } from '@/i18n/locales';
-/* Questions, on the soft ground: the heading stays on the left while the answers open on the right. */
+/* Questions, on the soft ground: the heading (with its 3D model) stays on the left while the answers open on the right. */
 
 interface Props {
   lang: Locale;
@@ -12,17 +14,23 @@ const t = landingCopy[lang].faq;
 ---
 
 <section class="section band--soft" id="preguntas">
+  <SectionGround ground="faq" frame={false} />
   <div class="wrap faq">
     <div class="faq__head">
       <span class="eyebrow">{t.eyebrow}</span>
       <h2 class="h2">{t.heading[0]}<em>{t.heading[1]}</em>{t.heading[2]}</h2>
       <p class="head__lead">{t.leadBefore} <a href={site.contactUrl}>{t.leadLink}</a>.</p>
+      <!-- The model's frame, in the sticky heading so it travels with it while the answers scroll. -->
+      <div class="ground__model ground__model--faq" aria-hidden="true"></div>
     </div>
     <div class="faq__list">
       {
         t.items.map((item, i) => (
           <details open={i === 0}>
-            <summary>{item.q}</summary>
+            <summary>
+              {item.q}
+              <span class="faq__toggle"><Fragment set:html={icons.plus} /></span>
+            </summary>
             <p>{item.a}</p>
           </details>
         ))
