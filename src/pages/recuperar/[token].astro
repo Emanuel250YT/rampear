@@ -7,6 +7,7 @@ import { setPassword } from '@/server/repos/users';
 
 export const prerender = false;
 
+if (env.walletAuthEnabled) return Astro.redirect('/ingresar');
 if (env.cosmosAuthEnabled) return Astro.redirect('/auth/login');
 
 const token = Astro.params.token ?? '';

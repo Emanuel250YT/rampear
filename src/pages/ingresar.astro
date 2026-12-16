@@ -1,6 +1,7 @@
 ---
 import Alert from '@/components/app/Alert.astro';
 import SignedInNotice from '@/components/app/SignedInNotice.astro';
+import WalletSignIn from '@/components/app/WalletSignIn.astro';
 import AppLayout from '@/layouts/AppLayout.astro';
 import { allow, createSession, verifyAgainstNobody, verifyPassword } from '@/server/auth';
 import { env } from '@/server/env';
@@ -14,11 +15,16 @@ const back = safeReturnPath(Astro.url.searchParams.get('volver'));
 const signedIn = Astro.locals.user;
 // With Cosmos accounts on, signing in happens there; the password form below stays for setups without it.
 if (env.cosmosAuthEnabled && !signedIn) return Astro.redirect(`/auth/login?volver=${encodeURIComponent(back)}`);
+// With Cosmos Pay Auth on, this page signs people in and up through it (Google or an emailed code,
+// plus their own wallet); Rampear's password accounts are off and their code stays for setups without it.
+const walletAuth = env.walletAuthEnabled && !signedIn;
+const signup = Astro.url.searchParams.has('registro');
+const accountType = Astro.url.searchParams.get('tipo') === 'empresa' ? 'business' : 'person';
 
 let error: string | null = null;
 let email = '';
 
-if (!signedIn && Astro.request.method === 'POST') {
+if (!signedIn && !walletAuth && Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   email = field(form, 'email').toLowerCase();
   const password = String(form.get('password') ?? '');
@@ -38,7 +44,8 @@ if (!signedIn && Astro.request.method === 'POST') {
 }
 ---
 
-<AppLayout title="Ingresar" area="auth">
+<AppLayout title={walletAuth && signup ? 'Crear cuenta' : 'Ingresar'} area="auth">
+  {walletAuth ? <WalletSignIn mode={signup ? 'signup' : 'signin'} next={back} accountType={accountType} /> : (
   <div class="ap-stack">
     <div class="ap-head">
       <div>
@@ -57,4 +64,5 @@ if (!signedIn && Astro.request.method === 'POST') {
     </form>
     )}
   </div>
+  )}
 </AppLayout>

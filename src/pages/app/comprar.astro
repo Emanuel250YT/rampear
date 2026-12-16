@@ -12,7 +12,7 @@ import { field } from '@/server/http';
 import { arsPrices } from '@/server/domain/pricing';
 import { getSettings, limitsFor } from '@/server/repos/settings';
 import { canOperate } from '@/server/repos/users';
-import { listWallets } from '@/server/repos/wallets';
+import { listWallets, ownWallet } from '@/server/repos/wallets';
 
 export const prerender = false;
 
@@ -50,6 +50,8 @@ if (ready && Astro.request.method === 'POST') {
 
 const choices = ready ? await assetChoices() : [];
 const wallets = ready ? listWallets(user.id) : [];
+// The customer's own wallet fills the destination for each network it covers (order-form.ts).
+const own = ready ? ownWallet(user.id) : {};
 const fiatWord = currency === 'ARS' ? 'pesos' : 'bolivianos';
 const price = currency === 'ARS' ? ((await arsPrices(settings).catch(() => null))?.buy ?? 0) : settings.buyPriceBob;
 ---
@@ -100,7 +102,7 @@ const price = currency === 'ARS' ? ((await arsPrices(settings).catch(() => null)
               </div>
               <label class="field">
                 Cuenta de destino
-                <input name="wallet" autocomplete="off" spellcheck="false" required value={values.wallet} data-wallet list="authorized-wallets" />
+                <input name="wallet" autocomplete="off" spellcheck="false" required value={values.wallet} data-wallet list="authorized-wallets" data-own={JSON.stringify(own)} />
                 <datalist id="authorized-wallets">
                   {wallets.map((w) => (
                     <option value={w.address} data-chain={w.chain}>

@@ -5,7 +5,7 @@ import { formatDate } from '@/lib/order-view';
 import { allow } from '@/server/auth';
 import { assetChoices, isPlausibleAddress } from '@/server/domain/assets';
 import { field } from '@/server/http';
-import { addWallet, countWallets, findWallet, listWallets, MAX_WALLETS, removeWallet } from '@/server/repos/wallets';
+import { addWallet, countWallets, findWallet, listWallets, MAX_WALLETS, ownWallet, removeWallet } from '@/server/repos/wallets';
 
 export const prerender = false;
 
@@ -13,6 +13,16 @@ const user = Astro.locals.user!;
 let error: string | null = null;
 let notice: string | null = null;
 const values = { chain: 'tron', address: '', label: '' };
+// The wallet the customer made on their device at sign-up (Cosmos Pay Auth), one address per family.
+const own = ownWallet(user.id);
+const ownRows = (
+  [
+    ['tron', 'Tron'],
+    ['evm', 'Ethereum, Base, Arbitrum y demás redes EVM'],
+    ['solana', 'Solana'],
+    ['stellar', 'Stellar'],
+  ] as const
+).flatMap(([family, name]) => (own[family] ? [{ name, address: own[family]! }] : []));
 
 // One entry per network on offer, Tron first.
 const networks = [...new Map((await assetChoices()).map((a) => [a.chain, a.chainName])).entries()];
@@ -57,6 +67,26 @@ const wallets = listWallets(user.id);
     </div>
     {error && <Alert tone="error">{error}</Alert>}
     {notice && <Alert tone="ok">{notice}</Alert>}
+
+    {
+      ownRows.length > 0 && (
+        <section class="ap-card">
+          <h3>Tu billetera</h3>
+          <p class="muted">
+            Se creó en tu dispositivo cuando abriste tu cuenta y solo vos tenés la llave: la abrís con tu contraseña o con tus 12 palabras.
+            Tus compras llegan acá si no elegís otra dirección.
+          </p>
+          <dl class="ap-kv">
+            {ownRows.map((row) => (
+              <>
+                <dt>{row.name}</dt>
+                <dd class="mono">{row.address}</dd>
+              </>
+            ))}
+          </dl>
+        </section>
+      )
+    }
 
     <div class="ap-split">
       <section class="ap-card ap-card--flush">

@@ -27,7 +27,7 @@ import {
 import { findInbound, recordInbound, settleInbound, type InboundPayment, type InboundSource } from '@/server/repos/payments';
 import { getSettings, limitsFor, type Settings } from '@/server/repos/settings';
 import { canOperate, type User } from '@/server/repos/users';
-import { addWallet, countWallets, findWallet, MAX_WALLETS } from '@/server/repos/wallets';
+import { addWallet, countWallets, findWallet, MAX_WALLETS, normalizeAddress, ownAddressOn } from '@/server/repos/wallets';
 
 const LATE_WINDOW_MS = 48 * 60 * 60_000;
 
@@ -96,7 +96,10 @@ export async function createBuyOrder(
   const wallet = input.walletAddress.trim();
   if (!isPlausibleAddress(asset.chain, wallet)) throw new UserError(`Esa no es una dirección de ${asset.chainName}. Copiala de nuevo desde tu billetera.`);
   const channel = input.channel ?? 'web';
-  const authorized = findWallet(user.id, asset.chain, wallet);
+  // The customer's own wallet (made on their device at sign-up) is always authorized.
+  const own = ownAddressOn(user.id, asset.chain);
+  const isOwn = own !== null && normalizeAddress(asset.chain, own) === normalizeAddress(asset.chain, wallet);
+  const authorized = isOwn || findWallet(user.id, asset.chain, wallet);
   if (!authorized) {
     if (channel === 'api') throw new UserError(`Esa billetera no está autorizada en tu cuenta. Autorizala en Billeteras autorizadas antes de usarla por API.`);
     if (countWallets(user.id) >= MAX_WALLETS) throw new UserError('Llegaste al máximo de billeteras autorizadas. Borrá alguna que ya no uses.');

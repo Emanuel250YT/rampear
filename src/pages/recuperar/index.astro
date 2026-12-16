@@ -10,6 +10,7 @@ import { findUserByEmail } from '@/server/repos/users';
 export const prerender = false;
 
 // With Cosmos accounts on, passwords are recovered on the Cosmos sign-in page.
+if (env.walletAuthEnabled) return Astro.redirect('/ingresar');
 if (env.cosmosAuthEnabled) return Astro.redirect('/auth/login');
 
 let sent = false;

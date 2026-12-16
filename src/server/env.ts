@@ -68,6 +68,14 @@ const schema = z.object({
   COSMOS_AUTH_REDIRECT_URI: z.url().optional(),
   COSMOS_AUTH_SIGNUP_FLOW: optional,
 
+  // Cosmos Pay Auth (dev.cosmospay.lat > Auth): sign-in with Google or an emailed code, and a wallet
+  // the customer makes on their own device. COSMOS_WALLET_APP_ID is the app's public id; with it set,
+  // accounts are made and opened there (it takes precedence over COSMOS_AUTH_*), and Rampear's own
+  // email-and-password accounts are switched off. The API is the gateway's unless set apart.
+  COSMOS_WALLET_APP_ID: optional.pipe(z.string().regex(/^app_[0-9a-f]{24}$/).optional()),
+  COSMOS_WALLET_API_URL: z.url().optional(),
+  COSMOS_WALLET_KEY_ENV: z.enum(['prod', 'dev']).default('prod'),
+
   // Live USDT/ARS quotes from Argentine exchanges: { [exchange]: { ask, bid, time } }. Read only.
   MARKET_RATE_URL: z.url().default('https://rates.example/usdt/ars'),
 
@@ -95,7 +103,10 @@ export const env = {
   secureCookies: raw.APP_URL.startsWith('https://'),
   boliviaEnabled: raw.BOLIVIA_ENABLED && Boolean(raw.FIAT_RAIL_BOB_ACCOUNT_ID),
   idCheckEnabled: Boolean(raw.KYC_API_KEY && raw.KYC_WORKFLOW_ID),
-  cosmosAuthEnabled: Boolean(raw.COSMOS_AUTH_ISSUER && raw.COSMOS_AUTH_CLIENT_ID && raw.COSMOS_AUTH_CLIENT_SECRET),
+  walletAuthEnabled: Boolean(raw.COSMOS_WALLET_APP_ID),
+  walletAuthApi: (raw.COSMOS_WALLET_API_URL ?? raw.COSMOS_GATEWAY_URL).replace(/\/+$/, ''),
+  // The Authentik sign-in only when Cosmos Pay Auth is not configured.
+  cosmosAuthEnabled: !raw.COSMOS_WALLET_APP_ID && Boolean(raw.COSMOS_AUTH_ISSUER && raw.COSMOS_AUTH_CLIENT_ID && raw.COSMOS_AUTH_CLIENT_SECRET),
   tron: {
     network: raw.TRON_NETWORK,
     apiUrl: (raw.TRON_API_URL ?? TRON_DEFAULTS[raw.TRON_NETWORK].api).replace(/\/+$/, ''),
@@ -124,6 +135,7 @@ export function liveModeProblems(): string[] {
 
 /** Configuration gaps of the Cosmos accounts sign-in; shown on the admin overview. */
 export function authProblems(): string[] {
+  if (env.walletAuthEnabled) return [];
   const set = [env.COSMOS_AUTH_ISSUER, env.COSMOS_AUTH_CLIENT_ID, env.COSMOS_AUTH_CLIENT_SECRET].filter(Boolean).length;
   if (set > 0 && set < 3) return ['Cosmos accounts need COSMOS_AUTH_ISSUER, COSMOS_AUTH_CLIENT_ID and COSMOS_AUTH_CLIENT_SECRET: Rampear accounts with a password are used meanwhile'];
   if (!env.cosmosAuthEnabled && env.isProduction) return ['Cosmos accounts are not configured: people sign up with an email and password on Rampear'];

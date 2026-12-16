@@ -1,0 +1,15 @@
+---
+/*
+ * The sign-in pages' art: the public site's 3D logo drawn as ASCII particles (glyph-logo.ts), in a
+ * panel beside the form on wide screens. Below 1000px the panel is not shown and the renderer never
+ * mounts (it is lazy: it waits for the panel to come into view).
+ */
+---
+
+<aside class="ap-art" aria-hidden="true">
+  <div class="ap-art__logo" data-glyph-logo data-lazy data-scale="0.92" data-y="-0.02" data-scale-sm="0.7" data-y-sm="-0.02" data-haze="0.3" data-dots="0.8"></div>
+</aside>
+
+<script>
+  import '@/scripts/glyph-logo';
+</script>

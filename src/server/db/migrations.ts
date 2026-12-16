@@ -233,6 +233,19 @@ const MIGRATIONS: string[] = [
     expires_at INTEGER NOT NULL
   );
   `,
+  // Cosmos Pay Auth: each customer's own wallet, made on their device. One address per network
+  // family (Stellar, Solana, Tron, EVM), each proven by a signature of its key; an address belongs to
+  // one customer only.
+  `
+  CREATE TABLE wallet_addresses (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    family TEXT NOT NULL,
+    address TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, family)
+  );
+  CREATE UNIQUE INDEX wallet_addresses_address ON wallet_addresses(family, address);
+  `,
 ];
 
 export function migrate(db: DatabaseSync): void {

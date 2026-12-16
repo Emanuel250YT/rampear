@@ -29,17 +29,29 @@ export interface CosmosSignIn {
   outcome: 'returning' | 'linked' | 'created';
 }
 
-function profile(claims: IdClaims) {
+function profile(claims: IdClaims): Identity {
   const email = typeof claims.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claims.email.trim()) ? claims.email.trim().toLowerCase() : null;
   const emailVerified = email !== null && claims.email_verified === true;
   const name = (claims.name?.trim() || claims.preferred_username?.trim() || email?.split('@')[0] || 'Cliente').slice(0, 120);
-  return { email, emailVerified, name };
+  return { sub: claims.sub, email, emailVerified, name };
+}
+
+/** Who signed in, whatever proved it: an Authentik ID token or a Cosmos Pay Auth identity token. */
+export interface Identity {
+  /** Unique across both sign-ins (Cosmos Pay Auth subjects carry a prefix). */
+  sub: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string;
 }
 
 export function userForCosmosAccount(claims: IdClaims, accountType: AccountType): CosmosSignIn {
-  const p = profile(claims);
+  return userForIdentity(profile(claims), accountType, 'cosmos');
+}
+
+export function userForIdentity(p: Identity, accountType: AccountType, via: 'cosmos' | 'cosmos-wallet'): CosmosSignIn {
   return transaction(() => {
-    const known = findUserByAuthSub(claims.sub);
+    const known = findUserByAuthSub(p.sub);
     if (known) {
       syncCosmosProfile(known.id, p);
       return { user: getUser(known.id)!, outcome: 'returning' as const };
@@ -50,9 +62,9 @@ export function userForCosmosAccount(claims: IdClaims, accountType: AccountType)
     if (holder) {
       if (holder.authSub) throw new CosmosAccountError('email_taken');
       if (!p.emailVerified) throw new CosmosAccountError('email_unverified');
-      if (!linkAuthSub(holder.id, claims.sub)) throw new CosmosAccountError('email_taken');
+      if (!linkAuthSub(holder.id, p.sub)) throw new CosmosAccountError('email_taken');
       if (!holder.emailVerifiedAt) markEmailVerified(holder.id);
-      audit(holder.id, 'user.cosmos_linked', holder.id, { sub: claims.sub });
+      audit(holder.id, 'user.cosmos_linked', holder.id, { sub: p.sub, via });
       return { user: getUser(holder.id)!, outcome: 'linked' as const };
     }
 
@@ -64,10 +76,10 @@ export function userForCosmosAccount(claims: IdClaims, accountType: AccountType)
       country: 'AR',
       accountType,
       role: p.emailVerified && env.ADMIN_EMAILS.includes(p.email) ? 'admin' : 'user',
-      authSub: claims.sub,
+      authSub: p.sub,
       emailVerified: p.emailVerified,
     });
-    audit(user.id, 'user.created', user.id, { via: 'cosmos', sub: claims.sub, accountType });
+    audit(user.id, 'user.created', user.id, { via, sub: p.sub, accountType });
     return { user, outcome: 'created' as const };
   });
 }

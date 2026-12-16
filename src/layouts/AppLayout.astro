@@ -1,6 +1,10 @@
 ---
+// The public site's design (dark, green on black, Geist Pixel), self-hosted like the landing: no font CDN.
+import pixelLatin from '@/assets/fonts/geist-pixel-latin.woff2?url';
+import '@/styles/geist-pixel.css';
+import '@fontsource-variable/geist-mono';
+import AuthArt from '@/components/app/AuthArt.astro';
 import Logo from '@/components/app/Logo.astro';
-import ThemeTokens from '@/components/ThemeTokens.astro';
 import { demoCounts } from '@/server/domain/demo';
 
 interface Props {
@@ -36,19 +40,16 @@ const demoLoaded = area === 'admin' && demoCounts().users > 0;
 ---
 
 <!doctype html>
-<html lang="es" data-radius="sharp" data-buttons="tonal">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <title>{title} · Rampear</title>
-    <meta name="theme-color" content="#ebe5e3" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#030504" />
+    <link rel="preload" href={pixelLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/assets/system.css" />
-    <ThemeTokens />
     <link rel="stylesheet" href="/styles/app.css" />
     {/* Sign-in and sign-up take part in the public site's page transitions; the signed-in app does not. */}
     {area === 'auth' && <link rel="stylesheet" href="/styles/transitions.css" />}
@@ -99,11 +100,24 @@ const demoLoaded = area === 'admin' && demoCounts().users > 0;
         </div>
       )
     }
-    <main class:list={['ap-main', { 'ap-main--narrow': area === 'auth' }]}>
-      <div class:list={['ap-wrap', { 'ap-wrap--wide': wide }]}>
-        <slot />
-      </div>
-    </main>
+    {
+      area === 'auth' ? (
+        <div class="ap-auth">
+          <main class="ap-main ap-main--narrow">
+            <div class="ap-wrap">
+              <slot />
+            </div>
+          </main>
+          <AuthArt />
+        </div>
+      ) : (
+        <main class="ap-main">
+          <div class:list={['ap-wrap', { 'ap-wrap--wide': wide }]}>
+            <slot />
+          </div>
+        </main>
+      )
+    }
     <script>
       // Copy buttons: <button data-copy="value">.
       document.addEventListener('click', async (event) => {

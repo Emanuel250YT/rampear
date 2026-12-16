@@ -1,3 +1,5 @@
+import { familyOf } from '@/lib/wallet-families';
+
 /*
  * Buy and sell forms: a live quote while typing, which side the amount is on (pesos or USDT), the
  * address hints for the chosen network, the refund field for routed sells, and the alias check.
@@ -78,6 +80,15 @@ if (form) {
     if (hint) hint.textContent = `Pegá la dirección de tu billetera en la red ${chain}. Te enviamos directo ahí.`;
     const refundHint = form.querySelector<HTMLElement>('[data-refund-hint]');
     if (refundHint) refundHint.textContent = `Una dirección tuya en ${chain}: si la conversión falla, la cripto vuelve ahí.`;
+    // The customer's own wallet goes in by default, unless they typed another address.
+    const walletInput = form.querySelector<HTMLInputElement>('input[data-own]');
+    if (walletInput) {
+      const own = JSON.parse(walletInput.dataset.own || '{}') as Record<string, string>;
+      const key = option?.dataset.chainKey ?? 'tron';
+      const family = familyOf(key);
+      const mine = Object.values(own);
+      if (!walletInput.value || mine.includes(walletInput.value)) walletInput.value = (family && own[family]) || '';
+    }
     // Only the authorized wallets on this network are suggested.
     for (const opt of form.querySelectorAll<HTMLOptionElement>('#authorized-wallets option')) opt.disabled = opt.dataset.chain !== (option?.dataset.chainKey ?? 'tron');
     updateAmountSide();

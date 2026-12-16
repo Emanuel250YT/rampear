@@ -159,7 +159,7 @@ const moving = ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pen
           <dt>Venta</dt>
           <dd class="num">{prices ? <a href="/admin/ajustes">{formatFiat(prices.sell)}</a> : '—'}</dd>
           <dt>Cuentas</dt>
-          <dd>{env.cosmosAuthEnabled ? 'Cosmos' : 'Propias'}</dd>
+          <dd>{env.walletAuthEnabled ? 'Cosmos Pay, con billetera' : env.cosmosAuthEnabled ? 'Cosmos' : 'Propias'}</dd>
           <dt>Verificación</dt>
           <dd>{env.idCheckEnabled ? (env.KYC_API_KEY?.startsWith('test_') ? 'KYC, prueba' : 'KYC') : 'Manual'}</dd>
           <dt>Pasarela</dt>

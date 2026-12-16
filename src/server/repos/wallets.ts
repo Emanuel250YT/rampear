@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { familyOf, type WalletFamily } from '@/lib/wallet-families';
 import { all, now, one, run } from '@/server/db';
 
 /*
@@ -70,4 +71,44 @@ export function addWallet(input: { userId: string; chain: string; address: strin
 
 export function removeWallet(userId: string, id: string): boolean {
   return run('DELETE FROM wallets WHERE id = ? AND user_id = ?', id, userId).changes === 1;
+}
+
+/* ---------------------------------------------------------------- the customer's own wallet */
+
+/*
+ * The addresses of the wallet each customer made on their device at sign-up (Cosmos Pay Auth):
+ * one per network family, proven by a signature of its key when they were saved. Purchases go there
+ * by default; nothing here can move them, since the keys never leave the customer's device.
+ */
+
+export type OwnWallet = Partial<Record<WalletFamily, string>>;
+
+export function ownWallet(userId: string): OwnWallet {
+  const rows = all<{ family: WalletFamily; address: string }>('SELECT family, address FROM wallet_addresses WHERE user_id = ?', userId);
+  return Object.fromEntries(rows.map((r) => [r.family, r.address])) as OwnWallet;
+}
+
+/** The customer's own address on a gateway network, or null when their wallet has none there. */
+export function ownAddressOn(userId: string, chain: string): string | null {
+  const family = familyOf(chain);
+  return family ? (ownWallet(userId)[family] ?? null) : null;
+}
+
+/** Saves the proven addresses; false when one of them already belongs to another customer. */
+export function saveOwnWallet(userId: string, addresses: OwnWallet): boolean {
+  for (const [family, address] of Object.entries(addresses) as Array<[WalletFamily, string]>) {
+    const holder = one<{ user_id: string }>('SELECT user_id FROM wallet_addresses WHERE family = ? AND address = ?', family, address);
+    if (holder && holder.user_id !== userId) return false;
+  }
+  for (const [family, address] of Object.entries(addresses) as Array<[WalletFamily, string]>) {
+    run(
+      `INSERT INTO wallet_addresses (user_id, family, address, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id, family) DO UPDATE SET address = excluded.address`,
+      userId,
+      family,
+      address,
+      now(),
+    );
+  }
+  return true;
 }

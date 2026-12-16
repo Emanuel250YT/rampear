@@ -13,6 +13,8 @@ export const prerender = false;
 // Someone already signed in sees who they are and can switch account instead of being bounced.
 const signedIn = Astro.locals.user;
 // With Cosmos accounts on, accounts are created there; the form below stays for setups without it.
+// With Cosmos Pay Auth on, the sign-in page also creates accounts.
+if (env.walletAuthEnabled && !signedIn) return Astro.redirect(`/ingresar?registro=1${Astro.url.searchParams.get('tipo') === 'empresa' ? '&tipo=empresa' : ''}`);
 if (env.cosmosAuthEnabled && !signedIn) return Astro.redirect(`/auth/login?registro=1${Astro.url.searchParams.get('tipo') === 'empresa' ? '&tipo=empresa' : ''}`);
 
 let error: string | null = null;

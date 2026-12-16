@@ -1,0 +1,132 @@
+---
+/*
+ * Sign-in and sign-up with Cosmos Pay Auth (wallet-signin.ts drives it): Google or an emailed code,
+ * then the customer's own wallet, made on this device or opened from its sealed copy with their
+ * password. Every step is in the markup and the script shows one at a time.
+ */
+import { walletAuthConfig } from '@/server/integrations/cosmos-wallet';
+
+interface Props {
+  mode: 'signin' | 'signup';
+  next: string;
+  accountType: 'person' | 'business';
+}
+const { mode, next, accountType } = Astro.props;
+const config = walletAuthConfig()!;
+---
+
+<div class="ap-stack cw" data-cw data-api={config.api} data-app={config.appId} data-key-env={config.keyEnv} data-next={next}>
+  <div class="ap-head">
+    <div>
+      <h1>{mode === 'signup' ? 'Creá tu cuenta' : 'Ingresá a Rampear'}</h1>
+      <p>Con Google o con un código por email. Tu billetera se crea en tu dispositivo y solo vos tenés la llave.</p>
+    </div>
+  </div>
+  <div class="ap-alert ap-alert--error" role="alert" data-cw-error hidden></div>
+
+  <section class="ap-card ap-form" data-step="start">
+    <div class="cw-sources" data-cw-sources></div>
+    <p class="cw-or" data-cw-or hidden><span>o con tu email</span></p>
+    <form class="ap-form" data-cw-email-form hidden>
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required /></label>
+      <button class="btn btn--primary btn--block" type="submit">Recibir código</button>
+    </form>
+    <p class="muted" data-cw-loading>Cargando…</p>
+    <noscript><p class="ap-alert ap-alert--warn">Para ingresar necesitás JavaScript activado: tu billetera se abre en tu navegador.</p></noscript>
+  </section>
+
+  <form class="ap-card ap-form" data-step="code" hidden>
+    <p>Te mandamos un código de 6 números a <strong data-cw-email-shown></strong>. Puede tardar un minuto.</p>
+    <label class="field">Código<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+    <button class="btn btn--primary btn--block" type="submit">Confirmar</button>
+    <p class="ap-switch">
+      <button type="button" class="ap-linkbtn" data-cw-resend>Reenviar código</button>
+      <span class="muted">·</span>
+      <button type="button" class="ap-linkbtn" data-cw-restart>Usar otro email</button>
+    </p>
+  </form>
+
+  <form class="ap-card ap-form" data-step="create" hidden>
+    <p class="muted">
+      Es tu primera vez: creamos tu billetera en este dispositivo. La abrís con la contraseña que elijas ahora; nosotros no la vemos ni
+      podemos recuperarla.
+    </p>
+    <fieldset class="ap-types">
+      <legend>Tipo de cuenta</legend>
+      <div class="ap-types__opts">
+        <label class="ap-type">
+          <input type="radio" name="accountType" value="person" checked={accountType === 'person'} />
+          <strong>Persona</strong>
+          <span>Operás con tu CUIT o CUIL.</span>
+        </label>
+        <label class="ap-type">
+          <input type="radio" name="accountType" value="business" checked={accountType === 'business'} />
+          <strong>Empresa</strong>
+          <span>Operás con el CUIT de la empresa.</span>
+        </label>
+      </div>
+    </fieldset>
+    <label class="field">
+      Contraseña de tu billetera
+      <input name="password" type="password" autocomplete="new-password" minlength="10" required />
+      <small>Al menos 10 caracteres, con letras y números.</small>
+    </label>
+    <label class="field">Repetí la contraseña<input name="confirm" type="password" autocomplete="new-password" required /></label>
+    <label class="ap-check">
+      <input type="checkbox" name="terms" required />
+      <span>Acepto los <a href="/legal/terminos" target="_blank">términos</a> y la <a href="/legal/privacidad" target="_blank">política de privacidad</a> de Rampear.</span>
+    </label>
+    <button class="btn btn--primary btn--block" type="submit">Crear cuenta</button>
+  </form>
+
+  <form class="ap-card ap-form" data-step="unlock" hidden>
+    <p>Hola, <strong data-cw-name></strong>. Abrí tu billetera para entrar.</p>
+    <label class="field">Contraseña de tu billetera<input name="password" type="password" autocomplete="current-password" required /></label>
+    <label class="ap-check" data-cw-terms-late hidden>
+      <input type="checkbox" name="terms" />
+      <span>Acepto los <a href="/legal/terminos" target="_blank">términos</a> y la <a href="/legal/privacidad" target="_blank">política de privacidad</a> de Rampear.</span>
+    </label>
+    <button class="btn btn--primary btn--block" type="submit">Entrar</button>
+    <p class="ap-switch"><button type="button" class="ap-linkbtn" data-cw-goto="recover">Olvidé la contraseña: usar mis 12 palabras</button></p>
+  </form>
+
+  <form class="ap-card ap-form" data-step="recover" hidden>
+    <p class="muted">Escribí las 12 palabras que anotaste al crear tu cuenta, en orden, y elegí una contraseña nueva.</p>
+    <label class="field">Tus 12 palabras<textarea name="phrase" rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" required></textarea></label>
+    <label class="field">
+      Contraseña nueva
+      <input name="password" type="password" autocomplete="new-password" minlength="10" required />
+      <small>Al menos 10 caracteres, con letras y números.</small>
+    </label>
+    <label class="field">Repetí la contraseña<input name="confirm" type="password" autocomplete="new-password" required /></label>
+    <label class="ap-check" data-cw-terms-late hidden>
+      <input type="checkbox" name="terms" />
+      <span>Acepto los <a href="/legal/terminos" target="_blank">términos</a> y la <a href="/legal/privacidad" target="_blank">política de privacidad</a> de Rampear.</span>
+    </label>
+    <button class="btn btn--primary btn--block" type="submit">Recuperar y entrar</button>
+    <p class="ap-switch"><button type="button" class="ap-linkbtn" data-cw-goto="unlock">Volver</button></p>
+  </form>
+
+  <section class="ap-card ap-form" data-step="phrase" hidden>
+    <h2>Anotá tus 12 palabras</h2>
+    <p class="muted">
+      Son la copia de tu billetera. Si olvidás la contraseña, con ellas la recuperás; quien las tenga puede usarla. Escribilas en papel,
+      en orden, y no las compartas con nadie: nunca te las vamos a pedir.
+    </p>
+    <ol class="cw-words" data-cw-words></ol>
+    <label class="ap-check"><input type="checkbox" data-cw-saved /> <span>Las anoté en un lugar seguro.</span></label>
+    <button class="btn btn--primary btn--block" type="button" data-cw-continue disabled>Entrar a Rampear</button>
+  </section>
+
+  <template data-cw-google>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.04 3.05l3.3 2.56c1.92-1.77 3.03-4.38 3.03-7.48 0-.72-.06-1.41-.19-2.07H12z"/><path fill="#34A853" d="M5.27 14.29l-.74.57-2.63 2.05C3.55 20.19 7.5 22.5 12 22.5c3.04 0 5.6-1 7.46-2.74l-3.3-2.56c-.9.6-2.06.97-3.43.97-2.64 0-4.88-1.78-5.68-4.18z"/><path fill="#4A90E2" d="M1.9 7.09A10.4 10.4 0 0 0 1.5 12c0 1.7.41 3.3 1.13 4.73 0 .01 3.37-2.61 3.37-2.61A6.3 6.3 0 0 1 5.6 12c0-.74.13-1.46.37-2.12z"/><path fill="#FBBC05" d="M12 5.68c1.65 0 3.12.57 4.28 1.67l2.92-2.92C17.6 2.94 15.04 1.5 12 1.5 7.5 1.5 3.55 3.81 1.9 7.09l3.37 2.61C6.12 7.3 8.36 5.68 12 5.68z"/></svg>
+  </template>
+
+  <section class="ap-card" data-step="busy" hidden>
+    <p class="cw-busy" data-cw-busy aria-live="polite">Un momento…</p>
+  </section>
+</div>
+
+<script>
+  import '@/scripts/wallet-signin';
+</script>
