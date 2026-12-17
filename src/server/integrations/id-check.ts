@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env } from '@/server/env';
+import { env, required } from '@/server/env';
 
 /*
- * KYC identity verification (kyc.example/docs, API v3). Server side only: the API key never reaches
- * the browser. A session is KYC's hosted page where the user scans their document and takes a
+ * The identity provider's client (KYC_API_URL, API v3). Server side only: the API key never reaches
+ * the browser. A session is the provider's hosted page where the user scans their document and takes a
  * selfie; we send them there and read the result back with the decision endpoint (the only source
  * of truth: webhooks and the return redirect only tell us when to read it).
  */
@@ -33,7 +33,7 @@ export const ID_CHECK_STATUSES = [
 ] as const;
 export type IdCheckStatus = (typeof ID_CHECK_STATUSES)[number];
 
-/** KYC's samples are not consistent about case ("APPROVED"): map any spelling to the documented one. */
+/** The provider's samples are not consistent about case ("APPROVED"): map any spelling to the documented one. */
 export function normalizeStatus(value: unknown): IdCheckStatus | null {
   if (typeof value !== 'string') return null;
   const key = value.trim().toLowerCase().replace(/[_\s]+/g, ' ');
@@ -73,17 +73,19 @@ type Json = Record<string, unknown>;
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 async function call(path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<Json> {
-  if (!env.KYC_API_KEY) throw new IdCheckError('KYC is not configured');
+  if (!env.idCheckEnabled) throw new IdCheckError('Identity checks are not configured');
+  const url = required(env.KYC_API_URL, 'KYC_API_URL').replace(/\/+$/, '');
+  const keyHeader = required(env.KYC_API_KEY_HEADER, 'KYC_API_KEY_HEADER');
   let res: Response;
   try {
-    res = await fetch(`${env.KYC_API_URL.replace(/\/+$/, '')}${path}`, {
+    res = await fetch(`${url}${path}`, {
       method: init.method,
-      headers: { 'x-api-key': env.KYC_API_KEY, accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}) },
+      headers: { [keyHeader]: required(env.KYC_API_KEY, 'KYC_API_KEY'), accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}) },
       body: init.body ? JSON.stringify(init.body) : undefined,
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
-    throw new IdCheckError(`KYC unreachable: ${error instanceof Error ? error.message : String(error)}`);
+    throw new IdCheckError(`Identity provider unreachable: ${error instanceof Error ? error.message : String(error)}`);
   }
   const body = await res.text();
   let data: unknown = null;
@@ -151,13 +153,13 @@ export function parseDecision(data: Json): IdCheckDecision {
 }
 
 export async function getDecision(sessionId: string): Promise<IdCheckDecision> {
-  if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new IdCheckError('Not a KYC session id');
+  if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new IdCheckError('Not an identity session id');
   return parseDecision(await call(`/v3/session/${sessionId}/decision/`, { method: 'GET' }));
 }
 
 /* ------------------------------------------------------------ webhooks */
 
-/** KYC's canonical JSON for X-Signature-V2: keys sorted at every level, compact, Unicode as is. */
+/** The canonical JSON the -v2 signature covers: keys sorted at every level, compact, Unicode as is. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -182,12 +184,16 @@ function matches(expected: Buffer, header: string | null): boolean {
 export type WebhookCheck = { ok: true; via: 'v2' | 'raw' | 'simple' } | { ok: false; reason: string };
 
 /**
- * Checks a webhook: the timestamp within five minutes, then the signatures in KYC's order of
- * preference (canonical JSON, raw body, and the envelope-only "simple" one last). During a secret
- * rotation KYC also sends the old signatures with a -Previous suffix; those count too.
+ * Checks a webhook: the timestamp (KYC_TIMESTAMP_HEADER) within five minutes, then the signatures
+ * in the provider's order of preference: canonical JSON (<KYC_SIGNATURE_HEADER>-v2), raw body
+ * (<KYC_SIGNATURE_HEADER>), and the envelope-only one last (<KYC_SIGNATURE_HEADER>-simple). During a
+ * secret rotation the old signatures come again with a -previous suffix; those count too.
  */
 export function verifyWebhook(raw: string, headers: Headers, secret: string, nowSeconds = Math.floor(Date.now() / 1000)): WebhookCheck {
-  const timestamp = Number(headers.get('x-timestamp'));
+  const signatureHeader = env.KYC_SIGNATURE_HEADER?.toLowerCase();
+  const timestampHeader = env.KYC_TIMESTAMP_HEADER?.toLowerCase();
+  if (!signatureHeader || !timestampHeader) return { ok: false, reason: 'KYC_SIGNATURE_HEADER and KYC_TIMESTAMP_HEADER are not set' };
+  const timestamp = Number(headers.get(timestampHeader));
   if (!Number.isFinite(timestamp) || Math.abs(nowSeconds - timestamp) > 300) return { ok: false, reason: 'stale or missing timestamp' };
   const both = (name: string) => [headers.get(name), headers.get(`${name}-previous`)];
 
@@ -200,13 +206,13 @@ export function verifyWebhook(raw: string, headers: Headers, secret: string, now
   }
   if (body) {
     const v2 = hmacHex(secret, canonicalJson(body));
-    if (both('x-signature-v2').some((h) => matches(v2, h))) return { ok: true, via: 'v2' };
+    if (both(`${signatureHeader}-v2`).some((h) => matches(v2, h))) return { ok: true, via: 'v2' };
   }
   const plain = hmacHex(secret, raw);
-  if (both('x-signature').some((h) => matches(plain, h))) return { ok: true, via: 'raw' };
+  if (both(signatureHeader).some((h) => matches(plain, h))) return { ok: true, via: 'raw' };
   if (body) {
-    const simple = hmacHex(secret, `${headers.get('x-timestamp')}:${text(body.session_id) ?? ''}:${text(body.status) ?? ''}:${text(body.webhook_type) ?? ''}`);
-    if (both('x-signature-simple').some((h) => matches(simple, h))) return { ok: true, via: 'simple' };
+    const simple = hmacHex(secret, `${headers.get(timestampHeader)}:${text(body.session_id) ?? ''}:${text(body.status) ?? ''}:${text(body.webhook_type) ?? ''}`);
+    if (both(`${signatureHeader}-simple`).some((h) => matches(simple, h))) return { ok: true, via: 'simple' };
   }
   return { ok: false, reason: 'bad signature' };
 }

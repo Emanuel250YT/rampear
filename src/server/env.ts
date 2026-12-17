@@ -4,7 +4,11 @@ import { z } from 'zod';
 /*
  * Server configuration, read once from process.env. The web server (Astro) and the worker (tsx)
  * both import this module, so it loads .env itself instead of relying on Vite's import.meta.env.
- * Nothing here may ever reach browser code: it holds the PSP key and the treasury key.
+ * Nothing here may ever reach browser code: it holds the providers' keys and the treasury key.
+ *
+ * No provider is named or addressed in the code: every endpoint, header and display name comes from
+ * the environment (see .env.example). A feature whose provider is not configured stays off, and the
+ * admin overview lists what is missing.
  */
 if (!process.env.RAMPEAR_SKIP_ENV_FILE && !process.env.RAMPEAR_ENV_LOADED && existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -20,6 +24,12 @@ const optional = z
   .optional()
   .transform((v) => (v && v.trim() ? v.trim() : undefined));
 const mode = z.enum(['dry-run', 'live']).default('dry-run');
+/** A comma-separated list of HTTP header names, lower-cased. */
+const headerList = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean));
+const headerName = optional.pipe(z.string().regex(/^[A-Za-z0-9-]+$/, 'an HTTP header name').optional());
 
 const schema = z.object({
   NODE_ENV: z.string().default('development'),
@@ -33,30 +43,44 @@ const schema = z.object({
   FIAT_PAYOUTS: mode,
   CRYPTO_SENDS: mode,
 
-  FIAT_RAIL_API_URL: z.url().default('https://fiat-rail.example/api/v1'),
+  // The fiat rail: the payments provider that holds the peso (and boliviano) accounts, sends
+  // transfers and reports deposits by webhook. Its API takes a bearer key.
+  FIAT_RAIL_NAME: optional,
+  FIAT_RAIL_API_URL: z.url().optional(),
   FIAT_RAIL_API_KEY: optional,
   FIAT_RAIL_ARS_ACCOUNT_ID: optional,
   FIAT_RAIL_WEBHOOK_SECRET: optional,
+  // Headers that carry the webhook's HMAC, tried in order.
+  FIAT_RAIL_SIGNATURE_HEADERS: headerList,
   BOLIVIA_ENABLED: flag,
   FIAT_RAIL_BOB_ACCOUNT_ID: optional,
 
   // Rampear runs on mainnet only; Nile stays available for the test suite.
   TRON_NETWORK: z.enum(['mainnet', 'nile']).default('mainnet'),
   TRON_TREASURY_PRIVATE_KEY: optional,
+  // A Tron full node's HTTP API (wallet/ and v1/ routes); the key goes in TRON_API_KEY_HEADER.
+  TRON_API_URL: z.url().optional(),
   TRON_API_KEY: optional,
-  TRON_API_URL: optional,
+  TRON_API_KEY_HEADER: headerName,
   TRON_USDT_CONTRACT: optional,
   TRON_FEE_LIMIT_SUN: z.coerce.number().int().positive().default(40_000_000),
 
-  COSMOS_GATEWAY_URL: z.url().default('https://api.cosmospay.lat/cosmos-api'),
+  COSMOS_GATEWAY_URL: z.url().optional(),
   COSMOS_PAY_API_KEY: optional,
 
-  // Identity checks (KYC) by KYC: document plus selfie on KYC's hosted page. Without a key and a
-  // workflow the operator reviews identities by hand, as before. Keys: the identity provider's dashboard > Developers.
-  KYC_API_URL: z.url().default('https://kyc.example'),
+  // Identity checks (KYC): document plus selfie on the identity provider's hosted page. Without
+  // its URL, key and workflow the operator reviews identities by hand. KYC_SIGNATURE_HEADER is the
+  // webhook signature's header (its -v2 and -simple variants are read too), KYC_TIMESTAMP_HEADER
+  // the signed timestamp's. KYC_TEST_MODE marks a sandbox account on the admin overview.
+  KYC_PROVIDER_NAME: optional,
+  KYC_API_URL: z.url().optional(),
   KYC_API_KEY: optional,
+  KYC_API_KEY_HEADER: headerName,
   KYC_WORKFLOW_ID: optional,
   KYC_WEBHOOK_SECRET: optional,
+  KYC_SIGNATURE_HEADER: headerName,
+  KYC_TIMESTAMP_HEADER: headerName,
+  KYC_TEST_MODE: flag,
 
   // Cosmos accounts: sign-in and sign-up through Cosmos's Authentik (OpenID Connect, confidential
   // client with PKCE). With issuer, client id and secret set, Rampear's own email-and-password
@@ -76,8 +100,9 @@ const schema = z.object({
   COSMOS_WALLET_API_URL: z.url().optional(),
   COSMOS_WALLET_KEY_ENV: z.enum(['prod', 'dev']).default('prod'),
 
-  // Live USDT/ARS quotes from Argentine exchanges: { [exchange]: { ask, bid, time } }. Read only.
-  MARKET_RATE_URL: z.url().default('https://rates.example/usdt/ars'),
+  // Live USDT/ARS quotes from Argentine exchanges: { [exchange]: { ask, bid, time } }. Read only;
+  // without it no price can be quoted.
+  MARKET_RATE_URL: z.url().optional(),
 
   SMTP_URL: optional,
   MAIL_FROM: z.string().default('Rampear <hola@rampear.example>'),
@@ -92,30 +117,45 @@ if (!parsed.success) {
 
 const raw = parsed.data;
 
-const TRON_DEFAULTS = {
-  mainnet: { api: 'https://tron-api.example', usdt: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', explorer: 'https://tronscan.org/#/transaction/' },
-  nile: { api: 'https://nile.tron-api.example', usdt: 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf', explorer: 'https://nile.tronscan.org/#/transaction/' },
+// Facts of each Tron network (USDT's contract, the public explorer), not a provider: the node API is
+// TRON_API_URL.
+const TRON_NETWORKS = {
+  mainnet: { usdt: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', explorer: 'https://tronscan.org/#/transaction/' },
+  nile: { usdt: 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf', explorer: 'https://nile.tronscan.org/#/transaction/' },
 } as const;
+
+const trimSlash = (url: string | undefined) => url?.replace(/\/+$/, '');
+const walletAuthApi = trimSlash(raw.COSMOS_WALLET_API_URL ?? raw.COSMOS_GATEWAY_URL);
 
 export const env = {
   ...raw,
   isProduction: raw.NODE_ENV === 'production',
   secureCookies: raw.APP_URL.startsWith('https://'),
   boliviaEnabled: raw.BOLIVIA_ENABLED && Boolean(raw.FIAT_RAIL_BOB_ACCOUNT_ID),
-  idCheckEnabled: Boolean(raw.KYC_API_KEY && raw.KYC_WORKFLOW_ID),
-  walletAuthEnabled: Boolean(raw.COSMOS_WALLET_APP_ID),
-  walletAuthApi: (raw.COSMOS_WALLET_API_URL ?? raw.COSMOS_GATEWAY_URL).replace(/\/+$/, ''),
+  fiatRailName: raw.FIAT_RAIL_NAME ?? 'proveedor de pagos',
+  fiatRailConfigured: Boolean(raw.FIAT_RAIL_API_URL && raw.FIAT_RAIL_API_KEY),
+  kycProviderName: raw.KYC_PROVIDER_NAME ?? 'proveedor de identidad',
+  idCheckEnabled: Boolean(raw.KYC_API_URL && raw.KYC_API_KEY && raw.KYC_API_KEY_HEADER && raw.KYC_WORKFLOW_ID),
+  walletAuthEnabled: Boolean(raw.COSMOS_WALLET_APP_ID && walletAuthApi),
+  walletAuthApi: walletAuthApi ?? '',
+  gatewayUrl: trimSlash(raw.COSMOS_GATEWAY_URL),
   // The Authentik sign-in only when Cosmos Pay Auth is not configured.
   cosmosAuthEnabled: !raw.COSMOS_WALLET_APP_ID && Boolean(raw.COSMOS_AUTH_ISSUER && raw.COSMOS_AUTH_CLIENT_ID && raw.COSMOS_AUTH_CLIENT_SECRET),
   tron: {
     network: raw.TRON_NETWORK,
-    apiUrl: (raw.TRON_API_URL ?? TRON_DEFAULTS[raw.TRON_NETWORK].api).replace(/\/+$/, ''),
-    usdtContract: raw.TRON_USDT_CONTRACT ?? TRON_DEFAULTS[raw.TRON_NETWORK].usdt,
-    explorerTx: TRON_DEFAULTS[raw.TRON_NETWORK].explorer,
+    apiUrl: trimSlash(raw.TRON_API_URL),
+    usdtContract: raw.TRON_USDT_CONTRACT ?? TRON_NETWORKS[raw.TRON_NETWORK].usdt,
+    explorerTx: TRON_NETWORKS[raw.TRON_NETWORK].explorer,
   },
   // The gateway settles on mainnet only, so other networks are offered only with a mainnet treasury.
-  gatewayEnabled: raw.TRON_NETWORK === 'mainnet',
+  gatewayEnabled: raw.TRON_NETWORK === 'mainnet' && Boolean(raw.COSMOS_GATEWAY_URL),
 };
+
+/** A setting a call cannot do without; throws a plain error naming it when it is missing. */
+export function required<T>(value: T | undefined, name: string): T {
+  if (value === undefined || value === '') throw new Error(`${name} is not set`);
+  return value;
+}
 
 export type Env = typeof env;
 
@@ -123,13 +163,18 @@ export type Env = typeof env;
 export function liveModeProblems(): string[] {
   const problems: string[] = [];
   if (env.FIAT_PAYOUTS === 'live') {
+    if (!env.FIAT_RAIL_API_URL) problems.push('FIAT_PAYOUTS=live needs FIAT_RAIL_API_URL');
     if (!env.FIAT_RAIL_API_KEY) problems.push('FIAT_PAYOUTS=live needs FIAT_RAIL_API_KEY');
     if (!env.FIAT_RAIL_ARS_ACCOUNT_ID) problems.push('FIAT_PAYOUTS=live needs FIAT_RAIL_ARS_ACCOUNT_ID');
   }
-  if (env.CRYPTO_SENDS === 'live' && !env.TRON_TREASURY_PRIVATE_KEY) {
-    problems.push('CRYPTO_SENDS=live needs TRON_TREASURY_PRIVATE_KEY');
+  if (env.CRYPTO_SENDS === 'live') {
+    if (!env.TRON_TREASURY_PRIVATE_KEY) problems.push('CRYPTO_SENDS=live needs TRON_TREASURY_PRIVATE_KEY');
+    if (!env.TRON_API_URL) problems.push('CRYPTO_SENDS=live needs TRON_API_URL');
   }
   if (env.isProduction && !env.FIAT_RAIL_WEBHOOK_SECRET) problems.push('Production needs FIAT_RAIL_WEBHOOK_SECRET');
+  if (env.FIAT_RAIL_WEBHOOK_SECRET && env.FIAT_RAIL_SIGNATURE_HEADERS.length === 0) {
+    problems.push('FIAT_RAIL_WEBHOOK_SECRET needs FIAT_RAIL_SIGNATURE_HEADERS: every deposit notification is refused meanwhile');
+  }
   return problems;
 }
 
@@ -145,7 +190,24 @@ export function authProblems(): string[] {
 /** Configuration gaps of the identity checks; shown on the admin overview, never blocking money. */
 export function kycProblems(): string[] {
   const problems: string[] = [];
-  if (env.KYC_API_KEY && !env.KYC_WORKFLOW_ID) problems.push('KYC_API_KEY is set but KYC_WORKFLOW_ID is missing: identities are reviewed by hand');
-  if (env.idCheckEnabled && !env.KYC_WEBHOOK_SECRET) problems.push('KYC_WEBHOOK_SECRET is missing: KYC webhooks are refused in production and results arrive by polling only');
+  if (env.KYC_API_KEY && !env.idCheckEnabled) {
+    const missing = (['KYC_API_URL', 'KYC_API_KEY_HEADER', 'KYC_WORKFLOW_ID'] as const).filter((k) => !env[k]);
+    problems.push(`KYC_API_KEY is set but ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing: identities are reviewed by hand`);
+  }
+  if (env.idCheckEnabled && !env.KYC_WEBHOOK_SECRET) problems.push('KYC_WEBHOOK_SECRET is missing: identity webhooks are refused in production and results arrive by polling only');
+  if (env.KYC_WEBHOOK_SECRET && !(env.KYC_SIGNATURE_HEADER && env.KYC_TIMESTAMP_HEADER)) {
+    problems.push('KYC_WEBHOOK_SECRET needs KYC_SIGNATURE_HEADER and KYC_TIMESTAMP_HEADER: identity webhooks are refused meanwhile');
+  }
+  return problems;
+}
+
+/** Providers left unconfigured, so their feature is off; shown on the admin overview. */
+export function providerProblems(): string[] {
+  const problems: string[] = [];
+  if (!env.MARKET_RATE_URL) problems.push('MARKET_RATE_URL is not set: no price can be quoted');
+  if (!env.fiatRailConfigured) problems.push('FIAT_RAIL_API_URL and FIAT_RAIL_API_KEY are not set: no peso deposit account, alias lookup or payout');
+  if (!env.TRON_API_URL) problems.push('TRON_API_URL is not set: USDT on Tron cannot be read or sent');
+  if (env.TRON_API_KEY && !env.TRON_API_KEY_HEADER) problems.push('TRON_API_KEY needs TRON_API_KEY_HEADER: the key is not sent meanwhile');
+  if (!env.COSMOS_GATEWAY_URL) problems.push('COSMOS_GATEWAY_URL is not set: only USDT on Tron is offered');
   return problems;
 }

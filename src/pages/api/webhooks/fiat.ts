@@ -3,15 +3,16 @@ import type { APIRoute } from 'astro';
 import { applyInboundArs } from '@/server/domain/orders';
 import { env } from '@/server/env';
 import { json } from '@/server/http';
-import { parseMovement, SIGNATURE_HEADERS, verifySignature } from '@/server/integrations/fiat-rail-webhook';
+import { parseMovement, verifySignature } from '@/server/integrations/fiat-rail-webhook';
 import { logWebhook } from '@/server/repos/payments';
 import { getOrder, patchOrder } from '@/server/repos/orders';
 
 export const prerender = false;
 
 /*
- * PSP movement notifications. Configure the URL (APP_URL/api/webhooks/fiat) and the HMAC
- * secret at the payments provider's dashboard. Every delivery is logged raw for /admin/webhooks.
+ * The fiat rail's movement notifications. Configure the URL (APP_URL/api/webhooks/fiat) and the
+ * HMAC secret on the provider's side, the secret in FIAT_RAIL_WEBHOOK_SECRET and the header names in
+ * FIAT_RAIL_SIGNATURE_HEADERS. Every delivery is logged raw for /admin/webhooks.
  * Inbound ARS movements pay buy orders; outbound ones only nudge payouts (the worker confirms
  * them with the status endpoint, the source of truth).
  */
@@ -20,7 +21,7 @@ export const POST: APIRoute = async ({ request }) => {
   const headers: Record<string, string> = {};
   for (const [k, v] of request.headers) if (!/authorization|cookie/i.test(k)) headers[k] = v;
 
-  const signature = SIGNATURE_HEADERS.map((h) => request.headers.get(h)).find(Boolean) ?? null;
+  const signature = env.FIAT_RAIL_SIGNATURE_HEADERS.map((h) => request.headers.get(h)).find(Boolean) ?? null;
   let signatureOk = false;
   if (env.FIAT_RAIL_WEBHOOK_SECRET) signatureOk = verifySignature(raw, signature, env.FIAT_RAIL_WEBHOOK_SECRET);
   else if (!env.isProduction) signatureOk = true; // development without a secret: accepted, and logged as such

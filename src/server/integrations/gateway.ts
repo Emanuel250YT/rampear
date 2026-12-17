@@ -1,4 +1,4 @@
-import { env } from '@/server/env';
+import { env, required } from '@/server/env';
 
 /*
  * Cosmos Pay gateway: cross-chain swaps between USDT on Tron (the treasury's asset) and any asset
@@ -73,7 +73,7 @@ let publicKeyPromise: Promise<string> | null = null;
 /** The operator's own key, else the gateway's shared public key (fetched once). */
 function apiKey(): Promise<string> {
   if (env.COSMOS_PAY_API_KEY) return Promise.resolve(env.COSMOS_PAY_API_KEY);
-  publicKeyPromise ??= fetch(`${env.COSMOS_GATEWAY_URL}/v1/public-key?env=prod`, { signal: AbortSignal.timeout(15_000) })
+  publicKeyPromise ??= fetch(`${required(env.gatewayUrl, 'COSMOS_GATEWAY_URL')}/v1/public-key?env=prod`, { signal: AbortSignal.timeout(15_000) })
     .then(async (r) => {
       const j = (await r.json().catch(() => null)) as { apiKey?: string; data?: { apiKey?: string } } | null;
       const key = j?.data?.apiKey ?? j?.apiKey;
@@ -90,7 +90,7 @@ function apiKey(): Promise<string> {
 export const usingPublicKey = (): boolean => !env.COSMOS_PAY_API_KEY;
 
 async function call<T>(method: 'GET' | 'POST', path: string, init: { body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
-  const response = await fetch(`${env.COSMOS_GATEWAY_URL}${path}`, {
+  const response = await fetch(`${required(env.gatewayUrl, 'COSMOS_GATEWAY_URL')}${path}`, {
     method,
     headers: {
       authorization: `Bearer ${await apiKey()}`,

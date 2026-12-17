@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // KYC configured for this file only (env.ts reads process.env when first imported).
 vi.hoisted(() => {
+  process.env.KYC_API_URL = 'https://kyc.example';
+  process.env.KYC_API_KEY_HEADER = 'x-api-key';
   process.env.KYC_API_KEY = 'test_key';
+  process.env.KYC_SIGNATURE_HEADER = 'x-signature';
+  process.env.KYC_TIMESTAMP_HEADER = 'x-timestamp';
   process.env.KYC_WORKFLOW_ID = '11111111-2222-3333-4444-555555555555';
   process.env.KYC_WEBHOOK_SECRET = 'whsec_test';
 });
@@ -208,7 +212,7 @@ describe('KYC webhook route', () => {
     return { request } as unknown as APIContext;
   }
 
-  it('reads the decision back from KYC, and logs no personal data', async () => {
+  it('reads the decision back from the provider, and logs no personal data', async () => {
     const user = await withSession(person());
     decisions[user.kycSessionId!] = {
       session_id: user.kycSessionId,

@@ -1,8 +1,9 @@
-import { env } from '@/server/env';
+import { env, required } from '@/server/env';
 
 /*
- * PSP (the payments provider) API v1 client: ARS accounts and transfers, alias lookup, and the Bolivia rail
- * (BOB charges by QR and bank payouts). Server-side only: the bearer key never leaves this process.
+ * The fiat rail's API client (FIAT_RAIL_API_URL): ARS accounts and transfers, alias lookup, and the
+ * Bolivia rail (BOB charges by QR and bank payouts). Server-side only: the bearer key never leaves
+ * this process.
  */
 
 export class FiatRailError extends Error {
@@ -87,12 +88,14 @@ export interface BoCharge extends BoPayout {
 }
 
 export function fiatRailConfigured(): boolean {
-  return Boolean(env.FIAT_RAIL_API_KEY);
+  return env.fiatRailConfigured;
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  if (!env.FIAT_RAIL_API_KEY) throw new FiatRailError('FIAT_RAIL_API_KEY is not set', 0, 'NOT_CONFIGURED', null);
-  const response = await fetch(`${env.FIAT_RAIL_API_URL}${path}`, {
+  if (!env.FIAT_RAIL_API_KEY || !env.FIAT_RAIL_API_URL) {
+    throw new FiatRailError(`${env.FIAT_RAIL_API_URL ? 'FIAT_RAIL_API_KEY' : 'FIAT_RAIL_API_URL'} is not set`, 0, 'NOT_CONFIGURED', null);
+  }
+  const response = await fetch(`${required(env.FIAT_RAIL_API_URL, 'FIAT_RAIL_API_URL').replace(/\/+$/, '')}${path}`, {
     method,
     headers: {
       authorization: `Bearer ${env.FIAT_RAIL_API_KEY}`,
@@ -111,7 +114,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   }
   if (!response.ok) {
     const j = (json ?? {}) as { message?: string; error?: string; code?: string; details?: unknown };
-    throw new FiatRailError(j.message ?? j.error ?? `PSP ${method} ${path} failed with ${response.status}`, response.status, j.code ?? null, j.details ?? null);
+    throw new FiatRailError(j.message ?? j.error ?? `Fiat rail ${method} ${path} failed with ${response.status}`, response.status, j.code ?? null, j.details ?? null);
   }
   return json as T;
 }

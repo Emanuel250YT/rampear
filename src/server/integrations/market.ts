@@ -1,4 +1,4 @@
-import { env } from '@/server/env';
+import { env, required } from '@/server/env';
 
 /*
  * The real USDT/ARS rate: live quotes from Argentine exchanges, reduced to one reference. Each
@@ -65,7 +65,7 @@ const holder = globalThis as unknown as { __rampearMarket?: { value: MarketRate 
 const cache = (holder.__rampearMarket ??= { value: null, inflight: null });
 
 async function fetchRate(): Promise<MarketRate> {
-  const response = await fetch(env.MARKET_RATE_URL, { headers: { accept: 'application/json', 'user-agent': 'rampear-pricing/1.0' }, signal: AbortSignal.timeout(10_000) });
+  const response = await fetch(required(env.MARKET_RATE_URL, 'MARKET_RATE_URL'), { headers: { accept: 'application/json', 'user-agent': 'rampear-pricing/1.0' }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new MarketError(`market rate request failed with ${response.status}`);
   return parseMarket(await response.json(), Date.now());
 }

@@ -3,12 +3,12 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { createBase58check } from '@scure/base';
-import { env } from '@/server/env';
+import { env, required } from '@/server/env';
 
 /*
  * The Tron treasury: USDT (TRC-20) in and out. Transactions are built by the node
  * (triggersmartcontract), checked against what we asked for, signed here with the treasury key
- * and broadcast. Reads use the Tron node's REST API. No TronWeb: its dependency tree carries open
+ * and broadcast. Reads use a Tron full node's HTTP API (TRON_API_URL). No TronWeb: its dependency tree carries open
  * advisories, and this is the only part of it the app needs.
  */
 
@@ -77,12 +77,12 @@ export function encodeTransfer(toAddress: string, amount: bigint): string {
 /* ---------------------------------------------------------------- node calls */
 
 async function node<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${env.tron.apiUrl}${path}`, {
+  const response = await fetch(`${required(env.tron.apiUrl, 'TRON_API_URL')}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
       accept: 'application/json',
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(env.TRON_API_KEY ? { 'x-api-key': env.TRON_API_KEY } : {}),
+      ...(env.TRON_API_KEY && env.TRON_API_KEY_HEADER ? { [env.TRON_API_KEY_HEADER]: env.TRON_API_KEY } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),

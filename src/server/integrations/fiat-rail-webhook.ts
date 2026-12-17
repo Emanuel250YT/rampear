@@ -2,13 +2,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { digitsOnly } from '@/server/domain/argentina';
 
 /*
- * PSP movement webhooks (the payments provider's dashboard). When a secret is set, each delivery
- * carries an HMAC-SHA256 of the raw body in X-Webhook-Signature (alias X-Signature).
- * The exact payload is not documented, so the parser below looks for the fields by several names
- * and every delivery is stored raw (webhook_deliveries) to adjust it after the first real one.
+ * The fiat rail's movement webhooks. When a secret is set, each delivery carries an HMAC-SHA256 of
+ * the raw body in one of the headers FIAT_RAIL_SIGNATURE_HEADERS names. The exact payload is not
+ * documented, so the parser below looks for the fields by several names and every delivery is
+ * stored raw (webhook_deliveries) to adjust it after the first real one.
  */
-
-export const SIGNATURE_HEADERS = ['x-webhook-signature', 'x-signature'];
 
 function safeEqual(a: Buffer, b: Buffer): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
