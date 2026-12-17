@@ -56,7 +56,13 @@ describe('wallet keys and addresses', () => {
     expect(phrase.split(' ')).toHaveLength(12);
     expect(isValidPhrase(phrase)).toBe(true);
     expect(isValidPhrase(`  ${phrase.toUpperCase()}  `)).toBe(true);
-    expect(isValidPhrase(phrase.split(' ').reverse().join(' '))).toBe(false);
+    // Broken phrases from BIP-39's own test vector: a random phrase reversed keeps a valid checksum
+    // one time in sixteen, which made this test fail now and then.
+    const vector = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    expect(isValidPhrase(vector)).toBe(true);
+    expect(isValidPhrase(vector.split(' ').reverse().join(' '))).toBe(false);
+    expect(isValidPhrase(vector.replace(/about$/, 'abandon'))).toBe(false);
+    expect(isValidPhrase(vector.split(' ').slice(1).join(' '))).toBe(false);
   });
 
   it('maps gateway networks to the address that receives on them', () => {
