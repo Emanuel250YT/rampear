@@ -14,7 +14,7 @@ import { getState, setState } from '@/server/repos/settings';
 /*
  * Sells: notice the crypto arriving (treasury transfers, or the routed swap finishing), then pay
  * the pesos. A payout is claimed (received -> paying) before the API call; an unclear answer sends
- * the order to review instead of retrying, because PSP may have taken the transfer.
+ * the order to review instead of retrying, because the fiat rail may have taken the transfer.
  */
 
 const DRY_CONFIRM_MS = 5_000;
@@ -83,9 +83,9 @@ export async function payReceivedSells(): Promise<void> {
         // Nothing left the account: safe to try again once there are funds.
         transition(order.id, 'paying', { status: 'received', note: 'Cuenta en pesos sin saldo neto suficiente.', retryAfter: now() + 5 * 60_000 }, { type: 'payout_waiting_funds' });
       } else if (error instanceof FiatRailError && error.status >= 400 && error.status < 500) {
-        toReview(order, 'paying', `PSP rechazó la transferencia: ${error.message}`, { code: error.code });
+        toReview(order, 'paying', `El proveedor de pagos rechazó la transferencia: ${error.message}`, { code: error.code });
       } else {
-        toReview(order, 'paying', 'La transferencia quedó sin respuesta clara. Confirmar en el panel de PSP antes de reintentar.', { error: String(error) });
+        toReview(order, 'paying', 'La transferencia quedó sin respuesta clara. Confirmar en el panel del proveedor de pagos antes de reintentar.', { error: String(error) });
       }
     }
   }

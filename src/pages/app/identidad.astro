@@ -58,20 +58,20 @@ function businessProblem(): string | null {
   return null;
 }
 
-// Back from KYC's page: read the result now instead of waiting for the webhook or the worker.
+// Back from the identity provider's page: read the result now instead of waiting for the webhook or the worker.
 const returned = Astro.url.searchParams.get('verificationSessionId');
 if (returned) {
   if (returned === user.kycSessionId) {
     try {
       await syncIdentityCheck(user.id);
     } catch (e) {
-      console.error(`[kyc] return from KYC: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`[kyc] return from the identity provider: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return Astro.redirect('/app/identidad');
 }
 
-/** Sends the user to KYC's page for the document and selfie, or explains why not. */
+/** Sends the user to the identity provider's page for the document and selfie, or explains why not. */
 async function goVerify(): Promise<Response | null> {
   try {
     return Astro.redirect(await identityCheckUrl(user));

@@ -7,7 +7,7 @@ import { clearDemo, demoAllowed, demoCounts, DEMO_PASSWORD, loadDemo } from '@/s
 import { userMessage } from '@/server/domain/errors';
 import { formatCrypto, formatFiat } from '@/server/domain/money';
 import { arsPrices, type ArsPrices } from '@/server/domain/pricing';
-import { authProblems, env, kycProblems, liveModeProblems } from '@/server/env';
+import { authProblems, env, kycProblems, liveModeProblems, providerProblems } from '@/server/env';
 import { usingPublicKey } from '@/server/integrations/gateway';
 import { depositAccount, fiatRail, type FiatRailBalance } from '@/server/integrations/fiat-rail';
 import { balances, treasuryAddress, type TreasuryBalances } from '@/server/integrations/tron';
@@ -87,6 +87,7 @@ const moving = ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pen
     {demoNotice && <Alert tone="ok">{demoNotice}</Alert>}
     {demoError && <Alert tone="error">{demoError}</Alert>}
     {problems.map((p) => <Alert tone="error">{p}</Alert>)}
+    {providerProblems().map((p) => <Alert tone="warn">{p}</Alert>)}
     {kycProblems().map((p) => <Alert tone="warn">{p}</Alert>)}
     {authProblems().map((p) => <Alert tone="warn">{p}</Alert>)}
     {(env.FIAT_PAYOUTS !== 'live' || env.CRYPTO_SENDS !== 'live') && <Alert tone="warn">Modo de prueba: lo que esté en dry-run se simula y no mueve dinero real.</Alert>}
@@ -111,7 +112,7 @@ const moving = ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pen
         }
       </section>
       <section class="ap-card">
-        <div class="ap-card__head"><h3>Cuenta en pesos (PSP)</h3></div>
+        <div class="ap-card__head"><h3>Cuenta en pesos ({env.fiatRailName})</h3></div>
         {
           ars ? (
             <>
@@ -161,7 +162,7 @@ const moving = ['paid', 'sending', 'swapping', 'received', 'paying', 'payout_pen
           <dt>Cuentas</dt>
           <dd>{env.walletAuthEnabled ? 'Cosmos Pay, con billetera' : env.cosmosAuthEnabled ? 'Cosmos' : 'Propias'}</dd>
           <dt>Verificación</dt>
-          <dd>{env.idCheckEnabled ? (env.KYC_API_KEY?.startsWith('test_') ? 'KYC, prueba' : 'KYC') : 'Manual'}</dd>
+          <dd>{env.idCheckEnabled ? (env.KYC_TEST_MODE ? `${env.kycProviderName}, prueba` : env.kycProviderName) : 'Manual'}</dd>
           <dt>Pasarela</dt>
           <dd>{env.gatewayEnabled ? (usingPublicKey() ? 'Clave pública, 0,65% por swap' : 'Clave de la organización') : 'Solo con Tron mainnet'}</dd>
         </dl>

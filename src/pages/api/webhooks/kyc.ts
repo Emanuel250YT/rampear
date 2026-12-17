@@ -10,8 +10,8 @@ export const prerender = false;
 
 /*
  * KYC identity-check notifications. Configure APP_URL/api/webhooks/kyc and copy its secret
- * (the identity provider's dashboard > Developers > Webhooks) into KYC_WEBHOOK_SECRET. A notification only says
- * which session changed: the result is always read back from KYC's decision endpoint, so even a
+ * (from the identity provider's dashboard) into KYC_WEBHOOK_SECRET. A notification only says which
+ * session changed: the result is always read back from the provider's decision endpoint, so even a
  * forged delivery could not approve anyone. Every delivery is logged for /admin/webhooks.
  */
 /** The log keeps the envelope only: the decision carries the person's document data. */
@@ -65,7 +65,7 @@ export const POST: APIRoute = async ({ request }) => {
     logWebhook({ source: 'kyc', signatureOk, headers, body, outcome: `kyc.${outcome}`, detail: user.id });
     return json({ ok: true });
   } catch (error) {
-    // KYC retries on 5xx, and the worker asks again anyway.
+    // The provider retries on 5xx, and the worker asks again anyway.
     logWebhook({ source: 'kyc', signatureOk, headers, body, outcome: 'error', detail: error instanceof Error ? error.message.slice(0, 200) : 'error' });
     return json({ error: 'try again' }, 503);
   }

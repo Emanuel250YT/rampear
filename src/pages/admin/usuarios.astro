@@ -5,6 +5,7 @@ import { formatDate } from '@/lib/order-view';
 import { formatCuit } from '@/server/domain/argentina';
 import { decideKyc } from '@/server/domain/admin';
 import { identityChecksEnabled, syncIdentityCheck } from '@/server/domain/kyc';
+import { env } from '@/server/env';
 import { field } from '@/server/http';
 import { listUsers, type AccountType, type KycStatus, type User } from '@/server/repos/users';
 
@@ -22,9 +23,9 @@ if (Astro.request.method === 'POST') {
   } else if (field(form, 'action') === 'kyc-sync') {
     try {
       const outcome = await syncIdentityCheck(field(form, 'userId'));
-      notice = { approved: 'KYC aprobó el documento y coincide: la cuenta quedó aprobada.', rejected: 'KYC rechazó la verificación.', operator: 'KYC terminó: falta tu decisión.', waiting: 'La verificación sigue abierta en KYC.', ignored: 'No hay nada nuevo en KYC.' }[outcome];
+      notice = { approved: 'El documento quedó aprobado y coincide: la cuenta quedó aprobada.', rejected: 'La verificación fue rechazada.', operator: 'La verificación terminó: falta tu decisión.', waiting: 'La verificación sigue abierta.', ignored: 'No hay nada nuevo en la verificación.' }[outcome];
     } catch (e) {
-      notice = `No pudimos consultar a KYC: ${e instanceof Error ? e.message : String(e)}`;
+      notice = `No pudimos consultar al ${env.kycProviderName}: ${e instanceof Error ? e.message : String(e)}`;
     }
   }
 }
@@ -35,7 +36,7 @@ const ID_CHECK_LABEL: Record<string, string> = {
   'In Progress': 'en curso',
   Approved: 'aprobado',
   Declined: 'rechazado',
-  'In Review': 'en revisión en KYC',
+  'In Review': `en revisión en el ${env.kycProviderName}`,
   Expired: 'vencido',
   Abandoned: 'abandonado',
   'Kyc Expired': 'vencido',
@@ -173,7 +174,7 @@ const KYC_TONE: Record<KycStatus, string> = { none: '', pending: 'ap-badge--wait
                       <form method="post">
                         <input type="hidden" name="userId" value={u.id} />
                         <button class="ap-linkbtn" style="text-decoration: underline; text-underline-offset: 3px" name="action" value="kyc-sync" type="submit">
-                          Consultar KYC
+                          Consultar verificación
                         </button>
                       </form>
                     )}

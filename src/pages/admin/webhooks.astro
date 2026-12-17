@@ -20,9 +20,9 @@ const pretty = (body: string) => {
   <div class="ap-stack">
     <div class="ap-head">
       <div>
-        <h1>Webhooks de PSP</h1>
+        <h1>Webhooks del {env.fiatRailName}</h1>
         <p>
-          URL para cargar en the payments provider's dashboard: <span class="mono">{env.APP_URL}/api/webhooks/fiat</span>. Firma HMAC
+          URL para cargar en el panel del {env.fiatRailName}: <span class="mono">{env.APP_URL}/api/webhooks/fiat</span>. Firma HMAC
           {env.FIAT_RAIL_WEBHOOK_SECRET ? 'configurada' : 'sin configurar (obligatoria en producción)'}.
         </p>
       </div>

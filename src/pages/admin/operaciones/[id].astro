@@ -108,7 +108,7 @@ const txLink = explorerLink('tron', order.txHash, env.tron.explorerTx);
             {order.txHash && (<><dt>Tx Tron</dt><dd class="mono">{txLink ? <a href={txLink} target="_blank" rel="noopener">{order.txHash}</a> : order.txHash}</dd></>)}
             {order.destTxHash && (<><dt>Tx destino</dt><dd class="mono">{order.destTxHash}</dd></>)}
             {order.gatewaySwapId && (<><dt>Conversión</dt><dd class="mono">{order.gatewaySwapId} · {order.gatewayStatus}</dd></>)}
-            {order.fiatRef && (<><dt>Ref. PSP</dt><dd class="mono">{order.fiatRef}</dd></>)}
+            {order.fiatRef && (<><dt>Ref. {env.fiatRailName}</dt><dd class="mono">{order.fiatRef}</dd></>)}
             <dt>Vence</dt>
             <dd>{formatDate(order.expiresAt)}</dd>
             <dt>Creada</dt>

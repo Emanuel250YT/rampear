@@ -5,7 +5,7 @@ import { parseMovement, verifySignature } from '@/server/integrations/fiat-rail-
 const secret = 'test-secret';
 const body = JSON.stringify({ direction: 'INBOUND', amount: 100000.37, counterpartyName: 'Juan Perez', counterpartyCuit: '20-12345678-6', id: 'mov-1' });
 
-describe('PSP webhook signature', () => {
+describe('fiat rail webhook signature', () => {
   const hex = createHmac('sha256', secret).update(body).digest('hex');
   const b64 = createHmac('sha256', secret).update(body).digest('base64');
 
@@ -29,7 +29,7 @@ describe('PSP webhook signature', () => {
   });
 });
 
-describe('PSP movement parser', () => {
+describe('fiat rail movement parser', () => {
   it('reads a flat inbound movement', () => {
     const m = parseMovement(JSON.parse(body));
     expect(m).toMatchObject({ direction: 'INBOUND', amountMinor: 10_000_037, counterpartyCuit: '20123456786', movementId: 'mov-1', counterpartyName: 'Juan Perez' });

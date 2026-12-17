@@ -8,15 +8,15 @@ import { audit } from '@/server/repos/payments';
 import { getUser, recordKycCheck, setKycSession, usersWithOpenKycSession, type IdentityCheck, type User } from '@/server/repos/users';
 
 /*
- * Identity checks with KYC. The user first enters their data (name, DNI and CUIT, which no
- * document carries), then scans their document and takes a selfie on KYC's page. When KYC
+ * Identity checks with the identity provider. The user first enters their data (name, DNI and CUIT, which no
+ * document carries), then scans their document and takes a selfie on the provider's page. When the provider
  * approves and the document matches the entered data, a person is approved without an operator.
  * A business stays with the operator: KYC only checks its representative. Anything unclear
- * (a mismatch, KYC's own manual review) waits for an operator. Without KYC configured,
+ * (a mismatch, the provider's own manual review) waits for an operator. Without a provider configured,
  * operators review every identity by hand, as before.
  */
 
-/** Statuses where the user still has something to do on KYC's page. */
+/** Statuses where the user still has something to do on the provider's page. */
 const IN_FLIGHT: readonly IdCheckStatus[] = ['Not Started', 'In Progress', 'Resubmitted', 'Awaiting User'];
 /** Statuses that need a new session to try again. */
 const RESTART: readonly IdCheckStatus[] = ['Expired', 'Abandoned', 'Kyc Expired'];
@@ -27,7 +27,7 @@ export const DECLINED_NOTE = 'No pudimos verificar tu documento o tu selfie. Pro
 
 export const identityChecksEnabled = (): boolean => env.idCheckEnabled;
 
-/** The user must go (or go back) to KYC's page before anyone can review them. */
+/** The user must go (or go back) to the provider's page before anyone can review them. */
 export function needsIdentityCheck(user: User): boolean {
   if (!identityChecksEnabled() || user.kycStatus !== 'pending') return false;
   const status = user.kycSessionStatus as IdCheckStatus | null;
@@ -118,7 +118,7 @@ export function compareDocument(user: User, doc: IdCheckDocument | null): Identi
   };
 }
 
-/* ------------------------------------------------------------ applying KYC's result */
+/* ------------------------------------------------------- applying the provider's result */
 
 export type CheckOutcome = 'approved' | 'rejected' | 'operator' | 'waiting' | 'ignored';
 
@@ -152,7 +152,7 @@ export async function applyDecision(userId: string, decision: IdCheckDecision): 
   return decision.status === 'In Review' ? 'operator' : 'waiting';
 }
 
-/** Reads the user's session from KYC and applies it. */
+/** Reads the user's session from the provider and applies it. */
 export async function syncIdentityCheck(userId: string): Promise<CheckOutcome> {
   const user = getUser(userId);
   if (!identityChecksEnabled() || !user?.kycSessionId) return 'ignored';
