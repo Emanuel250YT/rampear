@@ -1,7 +1,7 @@
 /*
  * Glyph logo: the Rampear arch as a cloud of particles drawn as ASCII art.
  *
- * The points (public/models/logo-points.bin, sampled from the 3D logo by scripts/logo-points.py)
+ * The points (public/models/logo-points.bin, sampled offline from the 3D logo in Blender)
  * are rendered in a first pass into a tiny target, one texel per character cell, keeping the
  * nearest point's light. A second pass draws every cell of the canvas as a character of the ramp
  * " .:-=+*#%@" in the mono face, denser where the logo is brighter, over a faint drifting haze.
@@ -15,7 +15,7 @@
  * data-frame: a selector, looked up in the host's parent, for an element whose box frames the logo,
  * while the dots fill the whole canvas (the footer: dots behind the columns, the logo at the foot);
  * the logo then assembles once that box comes into view.
- * data-model: another point cloud from public/models (scripts/model-points.py), or "none" for the
+ * data-model: another point cloud from public/models (sampled the same way), or "none" for the
  * dot field alone. data-motion: sway (the logo's slow rock, the default), turn (a steady turn) or
  * flip (a faster turn that shows both faces). data-yaw / data-pitch: the resting angle, radians.
  * data-tone="ink": dark glyphs, for the lime band. data-strength: overall opacity, 0..1.
@@ -25,7 +25,7 @@
  * screens, a lower pixel ratio, the model at its set size.
  * data-scene: a whole 3D scene behind the model, over the full canvas: /models/<name>-scene.bin
  * (still scenery) and, with data-flow, /models/<name>-flow.bin (particles that travel), stored in
- * scene units divided by SCENE_UNIT (scripts/model-points.py) around the point the camera looks at.
+ * scene units divided by SCENE_UNIT around the point the camera looks at.
  * data-scene-cam="yaw,pitch,y,distance" frames it (the camera `distance` units from that point).
  * data-flow="dx,dy,dz,speed,span,centre": the direction of travel (GL axes), units a second, and the
  * stretch it wraps over (centred on `centre` along that direction). data-lane="ax,ay,az,frequency,
@@ -35,7 +35,7 @@
  * on every screen; without it, the scene fills the canvas (the thin strips). A scene draws calm (no
  * twinkle), capped at data-scene-cap and at data-scene-alpha opacity; data-scene-level /
  * data-flow-level scale its brightness,
- * and within it each point's normal sets how bright it draws (scripts/model-points.py, Lines), so its
+ * and within it each point's normal sets how bright it draws, so its
  * subject stands out from a dim floor. Far parts fade with depth. Behind the section's own words
  * (CALM_SELECTOR, or data-calm) it draws nothing, fading back in over a few cells around them, so
  * the copy keeps the focus.
@@ -51,7 +51,7 @@ const BYTES_PER_POINT = 8;
 /** The section's words a scene keeps clear of; up to CALM_MAX boxes. */
 const CALM_SELECTOR = '.eyebrow, .h2, .head__lead, .checks li, .feature, .close__copy > *, .close__points li, .faq__list details, .biz__copy .btn';
 const CALM_MAX = 24;
-/** Scene files store positions divided by this (SCENE_UNIT in scripts/model-points.py, the same value). */
+/** Scene files store positions divided by this (the sampler's SCENE_UNIT, the same value). */
 const SCENE_UNIT = 32;
 // A character cell in CSS px: mono characters are narrower than they are tall.
 const CELL_W = 8;

@@ -6,8 +6,8 @@ Geist Pixel and Geist Mono (The Geist Project Authors, Vercel), SIL Open Font Li
 
 - Geist Mono is bundled from `@fontsource-variable/geist-mono`.
 - Geist Pixel is a modified copy: the glyphs of `@fontsource/geist-pixel` with each one's pixels
-  merged into a few outlines (same shapes, far faster text layout). The files, made by
-  `scripts/merge-pixel-font.py`, are in `src/assets/fonts/` with the license
+  merged into a few outlines (same shapes, far faster text layout). The files, made offline with
+  fontTools, are in `src/assets/fonts/` with the license
   (`OFL-geist-pixel.txt`). The font declares no Reserved Font Name.
 
 ## Network logos
@@ -17,7 +17,7 @@ See `public/logos/networks/SOURCES.md`.
 ## 3D models
 
 The section grounds (`public/models/*-points.bin`, drawn by `src/scripts/glyph-logo.ts`) are points
-sampled from 3D models by `scripts/model-points.py`. Three come from Poly Haven
+sampled from 3D models offline in Blender. Three come from Poly Haven
 (https://polyhaven.com/models) under CC0 1.0 (public domain, no attribution required; credited
 anyway):
 

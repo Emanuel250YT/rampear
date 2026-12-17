@@ -213,7 +213,7 @@ confirmed, and see `/admin`:
 ## Deploy
 
 Production runs at `https://rampear.dev.ar` on the shared VPS, in `/home/ubuntu/rampear`, as two pm2
-processes from `ecosystem.config.cjs`: `rampear-web` (the Astro server on 127.0.0.1:4330) and
+processes from `ecosystem.config.json`: `rampear-web` (the Astro server on 127.0.0.1:4330) and
 `rampear-worker`.
 
 - **Domain:** `rampear.dev.ar` is a free dev.ar name (DNS at home.dev.ar). dev.ar is not a public
@@ -233,7 +233,7 @@ processes from `ecosystem.config.cjs`: `rampear-web` (the Astro server on 127.0.
 
   ```bash
   APP_URL=https://rampear.dev.ar npm run build
-  tar --force-local -czf rampear.tgz dist src package.json package-lock.json tsconfig.json ecosystem.config.cjs
+  tar --force-local -czf rampear.tgz dist src package.json package-lock.json tsconfig.json ecosystem.config.json
   # on the VPS, in /home/ubuntu/rampear: unpack, npm ci, then (as root)
   pm2 reload rampear-web && pm2 restart rampear-worker
   ```

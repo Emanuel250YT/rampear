@@ -1,0 +1,17 @@
+{
+  "apps": [
+    {
+      "name": "rampear-web",
+      "script": "./dist/server/entry.mjs",
+      "env": { "NODE_ENV": "production", "HOST": "127.0.0.1", "PORT": "4330" },
+      "max_memory_restart": "500M"
+    },
+    {
+      "name": "rampear-worker",
+      "script": "./node_modules/tsx/dist/cli.mjs",
+      "args": "src/worker/main.ts",
+      "env": { "NODE_ENV": "production" },
+      "max_memory_restart": "400M"
+    }
+  ]
+}
