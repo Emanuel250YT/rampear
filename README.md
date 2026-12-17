@@ -1,44 +1,168 @@
+<div align="center">
+
+<img src="public/brand/hotlink-ok/rampear-logo.svg" width="96" height="96" alt="Rampear">
+
 # Rampear
 
-On-ramp and off-ramp for Argentina, never a wallet: transfer pesos and receive crypto in your own
-destination account (USDT on Tron directly, any other coin and network through the Cosmos Pay gateway),
-or send crypto and get pesos paid to your own CBU, CVU or alias. Nothing is held in a balance. Bolivia
-(BOB QR charges and bank payouts) is coded and stays off until a BOB account exists.
+**Argentine pesos to crypto dollars on Stellar, and back.**<br>
+Rampear never holds your funds.
 
-Astro 7 in server mode with the Node adapter, all TypeScript. The landing (`/`) is prerendered; the
-app, the operator panel and the API render on the server. A separate worker process moves the money.
+[![Stellar](https://img.shields.io/badge/Stellar-USDC-d9f55c?style=flat-square&labelColor=030504&logo=stellar&logoColor=d9f55c)](https://stellar.org)
+[![Astro](https://img.shields.io/badge/Astro-7-d9f55c?style=flat-square&labelColor=030504&logo=astro&logoColor=d9f55c)](https://astro.build)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-d9f55c?style=flat-square&labelColor=030504&logo=typescript&logoColor=d9f55c)](https://www.typescriptlang.org)
+[![Node](https://img.shields.io/badge/Node-22.5%2B-d9f55c?style=flat-square&labelColor=030504&logo=nodedotjs&logoColor=d9f55c)](https://nodejs.org)
+[![Tests](https://img.shields.io/badge/tests-vitest-d9f55c?style=flat-square&labelColor=030504&logo=vitest&logoColor=d9f55c)](tests)
 
-- **No custody, no balances.** Every order pays out to the customer's own wallet or bank account.
-- **Sign-in with Cosmos Pay Auth.** Google or an emailed code, and a wallet the customer creates on
-  their own device: only they hold its key.
-- **Exact matching.** Unique centavos (or micro-USDT) identify each payment; a transfer from another
-  person's CUIT never settles an order.
-- **Every network.** USDT on Tron is sent directly; any other coin and network goes through the
-  Cosmos Pay gateway.
-- **Public API** with keys per account, idempotent orders and per-key limits.
-- **Operator panel** for identities, orders, unmatched payments, earnings and settings.
-- **Providers behind the environment.** The fiat rail, the identity provider, the market rate and the
-  Tron node are configured only in `.env` (see Configuration); the code names none of them.
+[**Live site**](https://rampear.dev.ar) · [**API docs**](https://rampear.dev.ar/desarrolladores) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Going live](#going-live)
 
-## Commands
+<br>
+
+<img src=".github/readme/hero.png" alt="Rampear landing page: pesos to crypto, crypto to pesos" width="100%">
+
+</div>
+
+<br>
+
+## Why Rampear
+
+In Argentina, moving between pesos and crypto dollars usually means leaving your money on a custodial
+exchange or trading with strangers on a P2P market at a price you only learn at the end. Rampear is a
+**ramp, not a wallet**: you transfer pesos from your bank and receive USDC in **your own Stellar
+account**, or send it back and get pesos in your own bank account. The price is fixed when you create
+the order, and nothing stays in a Rampear balance.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**No custody**<br>
+<sub>Every order pays out to the customer's own Stellar account or bank account. There are no
+balances and no intermediate wallets per user.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**Exact amounts**<br>
+<sub>The price is locked when the order is created, and unique centavos match each transfer to its
+order. Every cost is already in the quote.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**Your accounts only**<br>
+<sub>A transfer from someone else's CUIT never settles an order, and payouts only go to accounts in
+the customer's name.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+
+**Sign in with Cosmos Pay**<br>
+<sub>Google or an emailed code, and a wallet created on the customer's own device: only they hold
+its key.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**Public API**<br>
+<sub>Per-account keys, idempotent orders and per-key limits, documented at
+<a href="https://rampear.dev.ar/desarrolladores"><code>/desarrolladores</code></a>.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**Operator panel**<br>
+<sub>Identities, orders, unmatched payments, earnings and settings, with a dry-run mode that moves
+no money.</sub>
+
+</td>
+</tr>
+</table>
+
+## Screens
+
+<table>
+<tr>
+<td width="50%"><img src=".github/readme/quote.png" alt="Live quote calculator"><br><sub><b>Quote.</b> Live price, every cost already included.</sub></td>
+<td width="50%"><img src=".github/readme/steps.png" alt="On-ramp and off-ramp steps"><br><sub><b>Three steps.</b> Create the order, move the money, done.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src=".github/readme/developers.png" alt="API documentation for businesses"><br><sub><b>API for businesses.</b> The same ramp, from your own system.</sub></td>
+<td width="50%" valign="middle" align="center">
+
+**Built with**<br><br>
+Astro 7 (server mode, Node adapter)<br>
+TypeScript everywhere<br>
+SQLite through `node:sqlite`<br>
+`@noble` / `@scure` for keys and signatures<br>
+WebGL2 ASCII scenes on the landing
+
+</td>
+</tr>
+</table>
+
+## How it works
+
+**On-ramp: pesos to Stellar**
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#d9f55c', 'primaryTextColor': '#030504', 'primaryBorderColor': '#030504', 'lineColor': '#8aa13a', 'edgeLabelBackground': '#f4fbd6'}}}%%
+flowchart LR
+  A1["Customer's bank"] -- "exact pesos" --> A2["Rampear's account"]
+  A2 -- "matched" --> A3["Worker"]
+  A3 -- "swap" --> A4["Cosmos Pay gateway"]
+  A4 -- "USDC" --> A5["Customer's Stellar account"]
+```
+
+**Off-ramp: Stellar to pesos**
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#d9f55c', 'primaryTextColor': '#030504', 'primaryBorderColor': '#030504', 'lineColor': '#8aa13a', 'edgeLabelBackground': '#f4fbd6'}}}%%
+flowchart LR
+  B1["Customer's Stellar account"] -- "USDC" --> B2["One-off deposit address"]
+  B2 -- "swap settles" --> B3["Worker"]
+  B3 -- "pesos" --> B4["Customer's CBU, CVU or alias"]
+```
+
+1. **The customer signs in** with Cosmos Pay. Their wallet is created on their own device, and its
+   Stellar address becomes an authorized destination of the account.
+2. **They create an order.** The price is fixed for a few minutes and the amount gets unique centavos
+   (or a micro-dollar suffix) so the incoming payment can be matched to it.
+3. **They move the money.** Pesos go to Rampear's single collection account; crypto goes to the
+   deposit address the order shows.
+4. **The worker settles it.** It sends the crypto or the pesos, follows the transfer until it is
+   confirmed, and sends anything unclear to an operator instead of retrying it, so nothing is paid
+   twice.
+
+Under the hood the treasury holds USDT on Tron, which it can send directly; Stellar, and any other
+network, is reached through a Cosmos Pay gateway swap. The [detailed flows](#the-money-in-detail) below
+describe every step.
+
+## Quick start
 
 ```sh
 npm install
-cp .env.example .env   # then fill it in (see below)
-npm run dev            # web (astro dev, hot reload) + worker (tsx watch), port 4330
-npm run check          # astro check (TypeScript + Astro diagnostics)
-npm test               # vitest: money, identifiers, webhooks, Tron signing, orders, API, identity checks
-npm run build          # build into dist/
-npm start              # web server from dist/ (production)
-npm run worker         # worker (production)
+cp .env.example .env   # then fill it in, see Configuration
+npm run dev            # web (astro dev, hot reload) + worker (tsx watch) on http://localhost:4330
 ```
 
-Node 22.5+ is required (`node:sqlite`); developed on Node 26.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Web server with hot reload plus the worker, port 4330 |
+| `npm run check` | `astro check`: TypeScript and Astro diagnostics |
+| `npm test` | Vitest: money, identifiers, webhooks, signing, orders, API, identity checks |
+| `npm run build` | Build into `dist/` |
+| `npm start` | Web server from `dist/` (production) |
+| `npm run worker` | Worker (production) |
+
+Node 22.5 or later is required (`node:sqlite`); developed on Node 26. With every send in
+[dry-run](#modes), you can run the whole flow locally without moving money.
 
 ## Configuration
 
-Everything is read from `.env` (template: `.env.example`) and validated with zod in
-`src/server/env.ts`. No provider URL, header or default lives in the code: a provider that is not
+Everything is read from `.env` (template: [`.env.example`](.env.example)) and validated with zod in
+`src/server/env.ts`. **No provider URL, header or default lives in the code**: a provider that is not
 configured switches its feature off, and the operator overview lists what is missing.
 
 | Provider | Settings | Without it |
@@ -46,15 +170,18 @@ configured switches its feature off, and the operator overview lists what is mis
 | Market rate (USDT/ARS quotes) | `MARKET_RATE_URL` | No price can be quoted |
 | Fiat rail (peso account, transfers, alias lookup, deposit webhooks) | `FIAT_RAIL_API_URL`, `FIAT_RAIL_API_KEY`, `FIAT_RAIL_ARS_ACCOUNT_ID`, `FIAT_RAIL_WEBHOOK_SECRET`, `FIAT_RAIL_SIGNATURE_HEADERS`, `FIAT_RAIL_NAME` | No deposit account, alias lookup or payout |
 | Identity provider (document and selfie) | `KYC_API_URL`, `KYC_API_KEY`, `KYC_API_KEY_HEADER`, `KYC_WORKFLOW_ID`, `KYC_WEBHOOK_SECRET`, `KYC_SIGNATURE_HEADER`, `KYC_TIMESTAMP_HEADER`, `KYC_PROVIDER_NAME` | Operators review identities by hand |
-| Tron full node | `TRON_API_URL`, `TRON_API_KEY`, `TRON_API_KEY_HEADER` | USDT on Tron cannot be read or sent |
-| Cosmos Pay gateway (swaps) | `COSMOS_GATEWAY_URL`, `COSMOS_PAY_API_KEY` | Only USDT on Tron is offered |
+| Tron full node | `TRON_API_URL`, `TRON_API_KEY`, `TRON_API_KEY_HEADER` | The treasury's USDT cannot be read or sent |
+| Cosmos Pay gateway (swaps) | `COSMOS_GATEWAY_URL`, `COSMOS_PAY_API_KEY` | No Stellar or other network: only USDT on Tron |
 | Cosmos Pay Auth (accounts) | `COSMOS_WALLET_APP_ID`, `COSMOS_WALLET_API_URL` | Rampear's own email-and-password accounts |
 
 `FIAT_RAIL_NAME` and `KYC_PROVIDER_NAME` are only what the operator panel calls them.
 
-## How it works
+## The money in detail
 
-### Accounts
+<details>
+<summary><b>Accounts</b>: Cosmos Pay Auth, OpenID Connect, people and businesses</summary>
+
+<br>
 
 **Cosmos Pay Auth.** With `COSMOS_WALLET_APP_ID` set, people sign in with Google or an emailed code
 and open (or create, on their first visit) a wallet on their own device, sealed with a password only
@@ -65,6 +192,7 @@ keeps the addresses as the account's destinations.
 `COSMOS_AUTH_CLIENT_ID` and `COSMOS_AUTH_CLIENT_SECRET` set, people sign up and sign in with a
 Cosmos account. Rampear's own email-and-password pages then redirect there; their code stays for
 setups without either.
+
 - Flow: `/auth/login` → the provider → `/auth/callback`. It is OpenID Connect authorization code with
   PKCE, state bound to the browser by a cookie, and a nonce. The ID token is checked with
   node:crypto (RS256, issuer, audience, time, nonce).
@@ -93,7 +221,12 @@ their own wallet address on a buy or their own CBU/CVU/alias on a sale. There ar
 intermediate wallets; USDT on Tron goes straight from the treasury to the customer, and only other
 networks pass through the gateway's one-off swap deposit.
 
-### Pricing
+</details>
+
+<details>
+<summary><b>Pricing</b>: live market rate, every cost deducted from the total</summary>
+
+<br>
 
 ARS prices are not set by hand. The reference is the live USDT/ARS market (`MARKET_RATE_URL`: the
 median mid price of fresh quotes from Argentine exchanges, outliers over 5% dropped, cached for a
@@ -113,15 +246,12 @@ market rate it was priced at and the split in ARS centavos (`fee_gateway`, `fee_
 `margin_usdt`; `fee_otc` is an unused column from an earlier fee scheme); prices round against the
 customer, so the rounding lands in the margin.
 
-### Earnings
+</details>
 
-The margin of every completed ARS order is paid to the owner from **Ganancias**, in USDT (treasury
-to the owner's Tron address) or in pesos (a fiat rail transfer to the owner's CBU/CVU), both set in
-Ajustes. A settlement first claims the unsettled orders (`orders.settlement_id`) and only then moves
-money, so a margin is never paid twice; a payout that certainly failed releases its orders, an
-unclear one stays in review.
+<details>
+<summary><b>Buy</b>: pesos in, crypto out</summary>
 
-### Buy (ARS → USDT)
+<br>
 
 1. The user creates an order. The price is fixed for `buyExpiryMinutes` and the amount gets unique
    centavos (1–99) so the incoming transfer can be matched to the order.
@@ -129,22 +259,34 @@ unclear one stays in review.
 3. The fiat rail calls `POST /api/webhooks/fiat` for every movement. An INBOUND movement with the exact
    amount, from the buyer's own CUIT, marks the order `paid`. Another CUIT, a late payment or an
    unknown amount goes to review or to the unassigned payments list in the operator panel.
-4. The worker claims `paid` orders, signs a USDT transfer from the treasury and broadcasts it, then
-   waits for it to confirm. For another network it creates a gateway swap from the treasury's USDT
-   and follows it until the destination transaction exists.
+4. The worker claims `paid` orders. For Stellar or any other network it creates a gateway swap from
+   the treasury's USDT and follows it until the destination transaction exists; for USDT on Tron it
+   signs a transfer from the treasury, broadcasts it and waits for it to confirm.
 
-### Sell (USDT → ARS)
+</details>
+
+<details>
+<summary><b>Sell</b>: crypto in, pesos out</summary>
+
+<br>
 
 1. The user picks the asset and the payout account. The payout must be their own: an alias is
    looked up and its CUIT must equal the KYC CUIT; a typed CBU/CVU is checksum-validated and paid
    with the user's CUIT.
-2. Direct USDT on Tron: the order gets a unique micro-amount suffix and the treasury address. The
-   worker scans incoming TRC-20 transfers to the treasury and matches the exact amount; the user can
-   also submit the TXID, which is checked on-chain. Other assets: the gateway gives a one-off deposit
-   address and the payout is priced on what the swap delivers.
+2. Stellar and other assets: the gateway gives a one-off deposit address and the payout is priced on
+   what the swap delivers. Direct USDT on Tron: the order gets a unique micro-amount suffix and the
+   treasury address; the worker scans incoming TRC-20 transfers to the treasury and matches the exact
+   amount, and the user can also submit the TXID, which is checked on-chain.
 3. The worker sends the pesos through the fiat rail and follows the transfer until it is
    done. Insufficient balance retries later; any unclear answer goes to review, never back into the
    queue, so nothing is paid twice.
+
+</details>
+
+<details>
+<summary><b>Safety rules</b>: authorized wallets, exact amounts, guarded state changes</summary>
+
+<br>
 
 **Authorized wallets** (`/app/billeteras`): each account keeps the destination addresses it may
 receive to. A new address typed in the web form is authorized when the order is created; API orders
@@ -159,7 +301,25 @@ suffix is how the payment is matched; the extra (at most about $1.99 or 0.01 USD
 Order state changes are guarded updates (`WHERE status IN (...)`): one actor wins, the others do
 nothing. Money is stored as integers: centavos, micro-USDT (6 decimals) and centavos per USDT.
 
-### Identity checks (KYC)
+</details>
+
+<details>
+<summary><b>Earnings</b>: the margin, settled to the owner</summary>
+
+<br>
+
+The margin of every completed ARS order is paid to the owner from **Ganancias**, in USDT (treasury
+to the owner's Tron address) or in pesos (a fiat rail transfer to the owner's CBU/CVU), both set in
+Ajustes. A settlement first claims the unsettled orders (`orders.settlement_id`) and only then moves
+money, so a margin is never paid twice; a payout that certainly failed releases its orders, an
+unclear one stays in review.
+
+</details>
+
+<details>
+<summary><b>Identity checks (KYC)</b>: document and selfie, read back from the provider</summary>
+
+<br>
 
 1. The user enters their data in `/app/identidad` (name, DNI and CUIT/CUIL, which no document
    carries; a business enters the company and its representative).
@@ -179,7 +339,12 @@ nothing. Money is stored as integers: centavos, micro-USDT (6 decimals) and cent
    - Expired or abandoned: the user gets a new session.
 5. Only the user's current session counts, and an operator's decision is never overturned.
 
-### Public API and docs
+</details>
+
+<details>
+<summary><b>Public API</b>: <code>/api/v1</code>, open prices and keyed orders</summary>
+
+<br>
 
 `/api/v1` (documented at `/desarrolladores`):
 
@@ -193,11 +358,7 @@ nothing. Money is stored as integers: centavos, micro-USDT (6 decimals) and cent
 The landing and `/desarrolladores` are prerendered, so the API URL they print comes from `APP_URL`
 at build time: build with the production `APP_URL` set.
 
-### Demo data
-
-Nothing is seeded. **Datos demo** at the bottom of `/admin` loads five demo customers with orders
-and payments, and clears them again; it is refused in live mode. Demo rows carry `demo = 1`: real
-transfers and deposits never match them, and they are left out of earnings and settlements.
+</details>
 
 ### Modes
 
@@ -206,52 +367,56 @@ sends and payouts get fake ids and complete after a few seconds, and the operato
 an incoming transfer or deposit. Reads (balances, alias lookup, the deposit account) still use the
 real APIs.
 
-## Structure
+### Demo data
 
-- `src/server/env.ts`: environment, validated with zod; `liveModeProblems()`, `providerProblems()`
-  and `kycProblems()` list what is still missing.
-- `src/server/db/`: SQLite (`node:sqlite`), migrations, transaction helper.
-- `src/server/domain/`: money, Argentine identifiers (CUIT, CBU/CVU, alias), pricing, quotes, orders
-  and matching, payouts, settlements, operator actions.
-- `src/server/repos/`: users, orders, payments, settings, settlements.
-- `src/server/integrations/`: fiat rail client and webhook parser, Tron (signing with
-  `@noble/curves`, a full node's HTTP API), Cosmos Pay gateway and Auth, USDT/ARS market rate,
-  identity checks (sessions, decisions, webhook signatures).
-- `src/server/jobs/` and `src/worker/main.ts`: the worker loop, with a DB lease so only one worker
-  moves money.
-- `src/pages/`: landing (es, en, pt), auth (`/ingresar`, `/registro`, `/auth/*`), app (`/app/*`),
-  operator panel (`/admin/*`), API (`/api/*`), legal pages.
-- `src/components/`, `src/layouts/`, `src/scripts/`: the Astro views and their client scripts (the
-  landing's 3D ASCII sections are drawn from point clouds in `public/models`).
-- `tests/`: vitest. Tron addresses and signatures are cross-checked against TronWeb (dev dependency
-  only; the app does not ship it).
-
-Imports use the `@/` alias (`tsconfig.json` and `vitest.config.ts`).
+Nothing is seeded. **Datos demo** at the bottom of `/admin` loads five demo customers with orders
+and payments, and clears them again; it is refused in live mode. Demo rows carry `demo = 1`: real
+transfers and deposits never match them, and they are left out of earnings and settlements.
 
 ## Operator panel
 
 Users listed in `ADMIN_EMAILS` get the admin role when they sign up or sign in with that email
 confirmed, and see `/admin`:
 
-- **Resumen**: modes, treasury USDT/TRX, fiat rail balance, worker heartbeat, pending work and
-  unconfigured providers.
-- **Usuarios**: approve or reject people and businesses, with the identity provider's result (status,
-  whether the document matches and what it says) and a button to ask again; filter by type.
-- **Operaciones**: every order, with actions: mark paid, retry, complete manually, cancel, simulate
-  (dry-run only).
-- **Pagos**: incoming transfers that matched no order: assign to an order or ignore.
-- **Ganancias**: unsettled margin, today's split (OTC desk fees, margin) and settlements in USDT or
-  pesos.
-- **Ajustes**: live prices with a worked example, fees and margin, where earnings are paid, limits
-  (people and businesses), expiry, pause. Bolivia keeps manual prices.
-- **Webhooks**: every fiat rail delivery, stored raw, and identity deliveries (envelope only).
+| Page | What it is for |
+|---|---|
+| **Resumen** | Modes, treasury balances, fiat rail balance, worker heartbeat, pending work and unconfigured providers |
+| **Usuarios** | Approve or reject people and businesses, with the identity provider's result (status, whether the document matches and what it says) and a button to ask again; filter by type |
+| **Operaciones** | Every order, with actions: mark paid, retry, complete manually, cancel, simulate (dry-run only) |
+| **Pagos** | Incoming transfers that matched no order: assign to an order or ignore |
+| **Ganancias** | Unsettled margin, today's split (OTC desk fees, margin) and settlements in USDT or pesos |
+| **Ajustes** | Live prices with a worked example, fees and margin, where earnings are paid, limits (people and businesses), expiry, pause. Bolivia keeps manual prices |
+| **Webhooks** | Every fiat rail delivery, stored raw, and identity deliveries (envelope only) |
+
+## Project structure
+
+```text
+src/
+├── server/
+│   ├── env.ts            environment, validated with zod; liveModeProblems(), providerProblems(), kycProblems()
+│   ├── db/               SQLite (node:sqlite), migrations, transaction helper
+│   ├── domain/           money, Argentine identifiers (CUIT, CBU/CVU, alias), pricing, quotes,
+│   │                     orders and matching, payouts, settlements, operator actions
+│   ├── repos/            users, orders, payments, settings, settlements
+│   ├── integrations/     fiat rail, Tron (signing with @noble/curves), Cosmos Pay gateway and Auth,
+│   │                     market rate, identity checks
+│   └── jobs/             the worker's jobs
+├── worker/main.ts        the worker loop, with a DB lease so only one worker moves money
+├── pages/                landing (es, en, pt), auth, app (/app), operator panel (/admin), API (/api), legal
+├── components/           Astro views (the landing's 3D ASCII sections use point clouds in public/models)
+├── layouts/
+└── scripts/              client scripts
+tests/                    vitest; Tron addresses and signatures cross-checked against TronWeb (dev only)
+```
+
+Imports use the `@/` alias (`tsconfig.json` and `vitest.config.ts`).
 
 ## Deploy
 
-Two processes from `ecosystem.config.json` (PM2), started in the project folder: `rampear-web` (the
-Astro server from `dist/`, `HOST=127.0.0.1`, `PORT=4330`, behind a reverse proxy with HTTPS) and
-`rampear-worker` (`src/worker/main.ts` through tsx). The server's `.env` (mode 600) holds the secrets
-and `NODE_ENV=production`; `data/` holds the SQLite database.
+Two processes from [`ecosystem.config.json`](ecosystem.config.json) (PM2), started in the project
+folder: `rampear-web` (the Astro server from `dist/`, `HOST=127.0.0.1`, `PORT=4330`, behind a reverse
+proxy with HTTPS) and `rampear-worker` (`src/worker/main.ts` through tsx). The server's `.env` (mode
+600) holds the secrets and `NODE_ENV=production`; `data/` holds the SQLite database.
 
 Build with the public URL so the prerendered pages carry it. The build can run on another machine
 (the Astro compiler needs a CPU with AVX2) and be copied over:
@@ -265,25 +430,27 @@ pm2 reload rampear-web && pm2 restart rampear-worker
 
 ## Going live
 
-1. Serve it over HTTPS (`APP_URL=https://…`): webhooks cannot reach a local machine.
-2. Configure the market rate, the fiat rail and the Tron node (see Configuration). Register
-   `APP_URL/api/webhooks/fiat` with the fiat rail and put its secret in `FIAT_RAIL_WEBHOOK_SECRET`
-   (required in production) and the signature header names in `FIAT_RAIL_SIGNATURE_HEADERS`.
-3. Create a fresh treasury key for mainnet, set `TRON_NETWORK=mainnet` and
-   `TRON_TREASURY_PRIVATE_KEY`, and fund the treasury with USDT and TRX (at least 30 TRX for energy).
-4. Swaps to other networks: create Rampear's organization in the Cosmos Pay developer platform,
-   create a mainnet API key and put it in `COSMOS_PAY_API_KEY` (empty uses the public key).
-5. Accounts: create a Cosmos Pay Auth app whose allowed domains include `APP_URL` and put its id in
-   `COSMOS_WALLET_APP_ID`.
-6. Identity checks: complete the `KYC_*` settings and register `APP_URL/api/webhooks/kyc` with the
-   provider, allowing `APP_URL`'s domain as a callback domain.
-7. Set `SMTP_URL` so verification emails are sent.
-8. Check the fees in Ajustes and load where your earnings go (Tron address, CBU/CVU, holder, CUIT),
-   then switch `CRYPTO_SENDS=live` and `FIAT_PAYOUTS=live` and restart both processes. The panel
-   shows what is still missing.
+- [ ] **HTTPS.** Serve it at `APP_URL=https://…`: webhooks cannot reach a local machine.
+- [ ] **Rates, pesos and the treasury's chain.** Configure the market rate, the fiat rail and the Tron
+      node (see [Configuration](#configuration)). Register `APP_URL/api/webhooks/fiat` with the fiat
+      rail, put its secret in `FIAT_RAIL_WEBHOOK_SECRET` (required in production) and the signature
+      header names in `FIAT_RAIL_SIGNATURE_HEADERS`.
+- [ ] **Treasury.** Create a fresh mainnet key, set `TRON_NETWORK=mainnet` and
+      `TRON_TREASURY_PRIVATE_KEY`, and fund it with USDT and TRX (at least 30 TRX for energy).
+- [ ] **Stellar and other networks.** Create Rampear's organization in the Cosmos Pay developer
+      platform, create a mainnet API key and put it in `COSMOS_PAY_API_KEY` (empty uses the public key).
+- [ ] **Accounts.** Create a Cosmos Pay Auth app whose allowed domains include `APP_URL` and put its id
+      in `COSMOS_WALLET_APP_ID`.
+- [ ] **Identity checks.** Complete the `KYC_*` settings and register `APP_URL/api/webhooks/kyc` with
+      the provider, allowing `APP_URL`'s domain as a callback domain.
+- [ ] **Email.** Set `SMTP_URL` so verification emails are sent.
+- [ ] **Switch on.** Check the fees in Ajustes and load where your earnings go (Tron address, CBU/CVU,
+      holder, CUIT), then set `CRYPTO_SENDS=live` and `FIAT_PAYOUTS=live` and restart both processes.
+      The panel shows what is still missing.
 
-Keys (`FIAT_RAIL_API_KEY`, `KYC_API_KEY`, `COSMOS_AUTH_CLIENT_SECRET`, `COSMOS_PAY_API_KEY`, the
-treasury key) live only in the server's `.env`, never in the repo or in browser code.
+> [!IMPORTANT]
+> Keys (`FIAT_RAIL_API_KEY`, `KYC_API_KEY`, `COSMOS_AUTH_CLIENT_SECRET`, `COSMOS_PAY_API_KEY`, the
+> treasury key) live only in the server's `.env`, never in the repo or in browser code.
 
 ## Known gaps
 
@@ -299,3 +466,11 @@ treasury key) live only in the server's `.env`, never in the repo or in browser 
 - The provider's Argentine DNI fields were not checked against a real decision yet: the DNI is
   matched against `document_number` or a CUIL in `personal_number`. Check the first real
   verifications in Usuarios.
+- Bolivia (BOB charges by QR and bank payouts) is coded and stays off (`BOLIVIA_ENABLED=false`) until a
+  BOB account exists.
+
+<br>
+
+<div align="center">
+<sub>Third-party assets and their licenses are listed in <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</sub>
+</div>
