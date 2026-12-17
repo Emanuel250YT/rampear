@@ -4,6 +4,7 @@
  * then the customer's own wallet, made on this device or opened from its sealed copy with their
  * password. Every step is in the markup and the script shows one at a time.
  */
+import BrandName from '@/components/app/BrandName.astro';
 import { walletAuthConfig, walletPublicKey } from '@/server/integrations/cosmos-wallet';
 
 interface Props {
@@ -20,7 +21,7 @@ const publicKey = await walletPublicKey();
 <div class="ap-stack cw" data-cw data-api={config.api} data-app={config.appId} data-key={publicKey ?? undefined} data-key-env={config.keyEnv} data-next={next}>
   <div class="ap-head">
     <div>
-      <h1>{mode === 'signup' ? 'Creá tu cuenta' : 'Ingresá a Rampear'}</h1>
+      <h1>{mode === 'signup' ? 'Creá tu cuenta' : <>Ingresá a <BrandName /></>}</h1>
       <p>Con Google o con un código por email. Tu billetera se crea en tu dispositivo y solo vos tenés la llave.</p>
     </div>
   </div>

@@ -1,5 +1,6 @@
 ---
 import Alert from '@/components/app/Alert.astro';
+import BrandName from '@/components/app/BrandName.astro';
 import SignedInNotice from '@/components/app/SignedInNotice.astro';
 import WalletSignIn from '@/components/app/WalletSignIn.astro';
 import AppLayout from '@/layouts/AppLayout.astro';
@@ -49,7 +50,7 @@ if (!signedIn && !walletAuth && Astro.request.method === 'POST') {
   <div class="ap-stack">
     <div class="ap-head">
       <div>
-        <h1>Ingresá a Rampear</h1>
+        <h1>Ingresá a <BrandName /></h1>
         <p>Tus operaciones y tu cuenta, en un solo lugar.</p>
       </div>
     </div>
