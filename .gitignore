@@ -7,3 +7,6 @@ data
 .env.*
 !.env.example
 .taste-skill
+
+# Local only: archived designs, tools that need Blender or Python, operator notes
+.private/

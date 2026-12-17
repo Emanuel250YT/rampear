@@ -27,8 +27,8 @@ export const site = {
   },
   /**
    * The light/dark switch (ThemeToggle.astro, chrome.ts). Off: the landing is dark only, green on
-   * black. The stylesheet carries only the dark palette now; the old light one is in
-   * design-archive/landing-v1-sky if the switch ever comes back.
+   * black. The stylesheet carries only the dark palette now; the old light one is in the git history
+   * (the first landing) if the switch ever comes back.
    */
   themeSwitch: false,
   /**
