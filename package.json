@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@astrojs/node": "^11.2.0",
+    "@cosmosapp/pay_sdk": "^2.7.0",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource/geist-pixel": "^5.3.1",
     "@noble/curves": "^2.5.0",
@@ -31,7 +32,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@cosmosapp/pay_sdk": "^2.7.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",

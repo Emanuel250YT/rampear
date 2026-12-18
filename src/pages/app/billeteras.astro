@@ -53,6 +53,9 @@ if (Astro.request.method === 'POST') {
 }
 
 const wallets = listWallets(user.id);
+// "Conectar wallet de Stellar" fills the form below; it skips an address already authorized here.
+const offersStellar = networks.some(([chain]) => chain === 'stellar');
+const knownStellar = [...wallets.filter((w) => w.chain === 'stellar').map((w) => w.address), ...(own.stellar ? [own.stellar] : [])];
 ---
 
 <AppLayout title="Billeteras autorizadas" current="/app/billeteras">
@@ -83,6 +86,30 @@ const wallets = listWallets(user.id);
                 <dd class="mono">{row.address}</dd>
               </>
             ))}
+          </dl>
+        </section>
+      )
+    }
+
+    {
+      offersStellar && (
+        <section class="ap-card" data-stellar-connect data-known={JSON.stringify(knownStellar)}>
+          <div class="ap-card__head">
+            <h3>Tu wallet de Stellar</h3>
+            <button class="btn btn--secondary btn--sm" type="button" data-sc-connect>
+              Conectar wallet de Stellar
+            </button>
+          </div>
+          <p class="muted">Conectala para ver su dirección y su saldo. La cargamos en el formulario de abajo para que la autorices sin copiarla.</p>
+          <div class="sc-choices" data-sc-choices hidden />
+          <p data-sc-status role="status" aria-live="polite" hidden />
+          <dl class="ap-kv" data-sc-account hidden>
+            <dt>Wallet</dt>
+            <dd data-sc-wallet />
+            <dt>Dirección</dt>
+            <dd class="mono" data-sc-address />
+            <dt>Saldo</dt>
+            <dd data-sc-balance />
           </dl>
         </section>
       )
@@ -128,7 +155,7 @@ const wallets = listWallets(user.id);
         }
       </section>
 
-      <form method="post" class="ap-card ap-form">
+      <form method="post" class="ap-card ap-form" data-authorize-form>
         <h3>Autorizar una billetera</h3>
         <label class="field">
           Red
@@ -153,4 +180,15 @@ const wallets = listWallets(user.id);
       </form>
     </div>
   </div>
+  <script>
+    import '@/scripts/stellar-connect';
+  </script>
 </AppLayout>
+
+<style>
+  .sc-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+</style>
