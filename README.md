@@ -155,6 +155,7 @@ npm run dev            # web (astro dev, hot reload) + worker (tsx watch) on htt
 | `npm run build` | Build into `dist/` |
 | `npm start` | Web server from `dist/` (production) |
 | `npm run worker` | Worker (production) |
+| `npm run stellar:testnet` | One payment on Stellar testnet through Cosmos Pay's SDK; prints its stellar.expert link |
 
 Node 22.5 or later is required (`node:sqlite`); developed on Node 26. With every send in
 [dry-run](#modes), you can run the whole flow locally without moving money.
